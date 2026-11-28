@@ -131,6 +131,8 @@
       <div class="field"><label>Höhe (m)</label><input id="f-alt" type="number" step="any"></div>
       <div class="field"><label>Zeitzone</label><input id="f-tz" placeholder="America/Argentina/Cordoba"></div>
     </div>
+    <div class="row-check"><input type="checkbox" id="f-use-alt"><label for="f-use-alt">Bestätigte Stationshöhe an Open-Meteo übergeben</label></div>
+    <p class="muted">Nur bei verifizierter Höhe aktivieren. Sonst verwendet Open-Meteo sein Geländemodell.</p>
   </div>
 
   <div class="card">
@@ -164,6 +166,7 @@
       <div class="field"><label>PV-Leistung (kWp)</label><input id="f-pv" type="number" step="any"></div>
       <div class="field"><label>System-Wirkungsgrad (0–1)</label><input id="f-eff" type="number" step="any"></div>
       <div class="field"><label>Batteriekapazität (kWh)</label><input id="f-cap" type="number" step="any"></div>
+      <div class="field"><label for="f-reserve">Akkureserve fürs Rechenmodell (%)</label><input id="f-reserve" type="number" min="0" max="100" step="any"><small class="muted">Ändert weder den Growatt noch die E-Mail-Warnschwelle.</small></div>
       <div class="field"><label>Wind-Schwelle (km/h)</label><input id="f-wind" type="number" step="any"></div>
     </div>
   </div>
@@ -425,11 +428,11 @@ function renderSitesBar(){
 function loadSiteIntoForm(){
   const s = MODEL.sites[CUR]; if(!s) return;
   $("f-name").value=s.name||""; $("f-lat").value=s.latitude??""; $("f-lng").value=s.longitude??"";
-  $("f-alt").value=s.altitude??0; $("f-tz").value=s.timezone||"";
+  $("f-alt").value=s.altitude??0; $("f-tz").value=s.timezone||""; $("f-use-alt").checked=s.forecast_use_altitude===true;
   const e=s.ecowitt||{}; $("f-eco-en").checked=!!e.enabled; $("f-eco-app").value=e.app_key||""; $("f-eco-api").value=e.api_key||""; $("f-eco-mac").value=e.mac||"";
   const g=s.growatt||{}; $("f-gw-en").checked=!!g.enabled; $("f-gw-user").value=g.username||""; $("f-gw-pass").value=""; $("f-gw-pass").placeholder=(g.password==="********")?"•••••• (unverändert)":"";
   $("f-gw-plant").value=g.plant_id||""; $("f-gw-sn").value=g.inverter_sn||""; $("f-gw-server").value=g.server_url||"https://server.growatt.com";
-  $("f-pv").value=s.pv_kwp??3.6; $("f-eff").value=s.pv_efficiency??0.75; $("f-cap").value=s.battery_capacity_kwh??9.6; $("f-wind").value=s.wind_threshold_kmh??10;
+  $("f-pv").value=s.pv_kwp??3.6; $("f-eff").value=s.pv_efficiency??0.75; $("f-cap").value=s.battery_capacity_kwh??9.6; $("f-reserve").value=s.battery_reserve_pct??10; $("f-wind").value=s.wind_threshold_kmh??10;
   const al=s.alerts||{}; $("f-al-en").checked=!!al.enabled;
   $("f-al-soc").value=al.soc_min??20; $("f-al-wind").value=al.wind_max??80;
   $("f-al-heat").value=al.heat_max??38; $("f-al-cold").value=al.cold_min??0;
@@ -460,12 +463,12 @@ function updateExportLinks(){
 function collectForm(){
   const s = MODEL.sites[CUR]; if(!s) return;
   s.name=$("f-name").value||"Standort"; s.latitude=parseFloat($("f-lat").value)||0; s.longitude=parseFloat($("f-lng").value)||0;
-  s.altitude=parseFloat($("f-alt").value)||0; s.timezone=$("f-tz").value||"UTC";
+  s.altitude=parseFloat($("f-alt").value)||0; s.timezone=$("f-tz").value||"UTC"; s.forecast_use_altitude=$("f-use-alt").checked;
   s.ecowitt={enabled:$("f-eco-en").checked,app_key:$("f-eco-app").value,api_key:$("f-eco-api").value,mac:$("f-eco-mac").value};
   const pass=$("f-gw-pass").value;  // empty = keep existing (backend handles)
   s.growatt={enabled:$("f-gw-en").checked,username:$("f-gw-user").value,password:pass,plant_id:$("f-gw-plant").value,inverter_sn:$("f-gw-sn").value,server_url:$("f-gw-server").value||"https://server.growatt.com"};
-  s.pv_kwp=parseFloat($("f-pv").value)||0; s.pv_efficiency=parseFloat($("f-eff").value)||0.75;
-  s.battery_capacity_kwh=parseFloat($("f-cap").value)||0; s.wind_threshold_kmh=parseFloat($("f-wind").value)||10;
+  s.pv_kwp=parseFloat($("f-pv").value)||0; s.pv_efficiency=$("f-eff").value===""?0.75:$("f-eff").valueAsNumber;
+  s.battery_capacity_kwh=parseFloat($("f-cap").value)||0; s.battery_reserve_pct=$("f-reserve").value===""?10:$("f-reserve").valueAsNumber; s.wind_threshold_kmh=parseFloat($("f-wind").value)||10;
   const num=id=>{const v=$(id).value.trim(); return v===""?null:parseFloat(v);};  // empty = check disabled
   s.alerts={enabled:$("f-al-en").checked, soc_min:num("f-al-soc"), wind_max:num("f-al-wind"),
     heat_max:num("f-al-heat"), cold_min:num("f-al-cold"),

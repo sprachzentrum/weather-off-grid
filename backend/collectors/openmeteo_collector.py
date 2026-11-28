@@ -81,6 +81,7 @@ async def fetch_forecast(
     timezone_name: str | None = None,
     forecast_days: int = 7,
     past_days: int = 7,
+    *, elevation: float | None = None,
 ) -> dict:
     """Fetch the raw Open-Meteo forecast JSON (metric units, local timezone).
 
@@ -99,6 +100,8 @@ async def fetch_forecast(
         "hourly": ",".join(HOURLY_VARS),
         "daily": ",".join(DAILY_VARS),
     }
+    if elevation is not None:
+        params["elevation"] = elevation
     resp = await client.get(FORECAST_URL, params=params, timeout=30)
     resp.raise_for_status()
     return resp.json()
@@ -160,7 +163,8 @@ async def run_poller(site: dict) -> None:
         while True:
             try:
                 raw = await fetch_forecast(
-                    client, site.get("latitude"), site.get("longitude"), site.get("timezone")
+                    client, site.get("latitude"), site.get("longitude"), site.get("timezone"),
+                    **({"elevation": site.get("altitude")} if site.get("forecast_use_altitude") else {})
                 )
                 n = archive_daily(raw, sid)
                 log.info("[%s] archived %d daily forecast snapshots", sid, n)

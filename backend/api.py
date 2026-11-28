@@ -42,7 +42,7 @@ router = APIRouter(prefix="/api")
 
 # ── Shared Open-Meteo client + per-site TTL cache ──────────────────────────
 _client: httpx.AsyncClient | None = None
-_cache: dict[str, tuple[float, dict]] = {}
+_cache: dict[str, tuple[float, dict, tuple]] = {}
 _CACHE_TTL = 300  # seconds
 
 
@@ -81,12 +81,14 @@ async def _forecast_raw(site: dict) -> dict:
     sid = site["site_id"]
     now = time.monotonic()
     hit = _cache.get(sid)
-    if hit and now - hit[0] < _CACHE_TTL:
+    signature = tuple(site.get(k) for k in ("latitude", "longitude", "timezone", "altitude", "forecast_use_altitude"))
+    if hit and now - hit[0] < _CACHE_TTL and len(hit) > 2 and hit[2] == signature:
         return hit[1]
     raw = await om.fetch_forecast(
-        _get_client(), site.get("latitude"), site.get("longitude"), site.get("timezone")
+        _get_client(), site.get("latitude"), site.get("longitude"), site.get("timezone"),
+        **({"elevation": site.get("altitude")} if site.get("forecast_use_altitude") else {})
     )
-    _cache[sid] = (now, raw)
+    _cache[sid] = (now, raw, signature)
     return raw
 
 
@@ -305,6 +307,10 @@ async def current(site: str | None = Query(None)):
         weather["source"] = "station"
 
     updated = weather.pop("_time", None)
+    if weather["source"] == "openmeteo" and cur.get("time"):
+        stamp = _parse_iso(cur["time"])
+        if stamp is not None:
+            updated = stamp if stamp.tzinfo else stamp.replace(tzinfo=db.site_tz(sid)[1])
     if isinstance(updated, datetime):
         updated = updated.isoformat()
 
@@ -527,7 +533,7 @@ async def energy_today(site: str | None = Query(None)):
 
 
 # ── /api/energy/autonomy ───────────────────────────────────────────────────
-RESERVE_PCT = 10.0  # battery floor we never want to fall below
+DEFAULT_RESERVE_PCT = 10.0  # modeling floor only, not an inverter setting
 
 
 @router.get("/energy/autonomy")
@@ -549,8 +555,9 @@ async def energy_autonomy(
       2. Daily balance      = SOC delta over 24 h (18:00→18:00), averaged → tells
          whether the system is net gaining or losing.
       3. Autonomy (with PV) = forward-simulate SOC using the solar forecast for
-         the coming days; report the days until SOC hits the 10 % reserve.
-         Autonomy (no PV)   = SOC × capacity / night-consumption rate (worst case).
+         the coming days; report the days until SOC hits the configured reserve.
+         Autonomy (no PV)   = energy above reserve / daily consumption.
+         Prefer continuously measured load; label any estimate as a fallback.
     """
     s = _resolve_site(site)
     sid = s["site_id"]
@@ -560,7 +567,8 @@ async def energy_autonomy(
 
     latest = db.latest_fields(config.BUCKET_ENERGY, "energy", site_id=sid)
     soc = latest.get("battery_soc")
-    reserve_kwh = (RESERVE_PCT / 100.0) * capacity
+    reserve_pct = s.get("battery_reserve_pct", DEFAULT_RESERVE_PCT)
+    reserve_kwh = (reserve_pct / 100.0) * capacity
 
     socs = _soc_series(s, days=9)
     tz = _site_tz(s)
@@ -621,6 +629,25 @@ async def energy_autonomy(
         if cons > 0:
             daily_consumption_kwh = cons / win_days
             consumption_source = "energy_balance"
+    # When coverage is continuous, prefer metered load to the PV/SOC estimate.
+    load_series = db.series(config.BUCKET_ENERGY, "energy", ["load_power"],
+                            site_id=sid, days=9, every="15m")
+    load_pts = sorted(
+        (stamp, value)
+        for t, value in zip(load_series.get("time", []), load_series.get("load_power", []))
+        if (stamp := _parse_iso(t)) is not None and stamp.tzinfo
+        and isinstance(value, (int, float)) and value >= 0
+        and win_start <= stamp <= last_midnight
+    )
+    max_gap = timedelta(minutes=30)
+    if (len(load_pts) >= 2 and load_pts[0][0] - win_start <= max_gap
+            and last_midnight - load_pts[-1][0] <= max_gap
+            and all(timedelta(0) < b[0] - a[0] <= max_gap for a, b in zip(load_pts, load_pts[1:]))):
+        measured_kwh = _integrate_kwh(load_pts)
+        if measured_kwh is not None and measured_kwh > 0:
+            covered_days = (load_pts[-1][0] - load_pts[0][0]).total_seconds() / 86400
+            daily_consumption_kwh = measured_kwh / covered_days
+            consumption_source = "load_meter"
     if daily_consumption_kwh is None and night_power_w:
         # Fallback: extrapolate the night baseline across a full 24 h.
         daily_consumption_kwh = night_power_w * 24.0 / 1000.0
@@ -654,11 +681,11 @@ async def energy_autonomy(
                 autonomy_days = round(days, 1)
                 autonomy_capped = True
 
-    # 3b. Autonomy without PV: usable energy / night-consumption rate.
+    # 3b. Autonomy without PV: usable energy / daily consumption.
     autonomy_no_pv_days = None
-    if soc is not None and night_power_w:
-        usable_kwh = max(0.0, (soc - RESERVE_PCT) / 100.0 * capacity)
-        autonomy_no_pv_days = usable_kwh / (night_power_w / 1000.0) / 24.0
+    usable_kwh = max(0.0, soc / 100.0 * capacity - reserve_kwh) if soc is not None else None
+    if usable_kwh is not None and daily_consumption_kwh:
+        autonomy_no_pv_days = usable_kwh / daily_consumption_kwh
 
     status = None
     if autonomy_days is not None:
@@ -668,7 +695,8 @@ async def energy_autonomy(
         "site_id": sid,
         "soc": _round(soc),
         "capacity_kwh": capacity,
-        "reserve_pct": RESERVE_PCT,
+        "reserve_pct": reserve_pct,
+        "usable_kwh": _round(usable_kwh, 2),
         "autonomy_days": _round(autonomy_days, 1),
         "autonomy_capped": autonomy_capped,
         "autonomy_no_pv_days": _round(autonomy_no_pv_days, 1),
@@ -724,116 +752,59 @@ async def energy_nights(site: str | None = Query(None), days: int = Query(30, ge
 
 
 # ── /api/fire-danger ───────────────────────────────────────────────────────
-def _daily_min_humidity(raw: dict) -> dict[str, float]:
-    """Minimum hourly relative humidity per local day from the forecast.
-
-    Fire weather is an afternoon phenomenon, so the day's *driest* hour drives
-    the danger rather than the daily mean. Open-Meteo's hourly humidity field is
-    `relativehumidity_2m`.
-    """
-    h = raw.get("hourly") or {}
-    times = h.get("time") or []
-    hum = h.get("relativehumidity_2m") or h.get("relative_humidity_2m") or []
-    per_day: dict[str, float] = {}
-    for i, t in enumerate(times):
-        val = hum[i] if i < len(hum) else None
-        if val is None:
-            continue
-        day = t[:10]
-        per_day[day] = min(per_day.get(day, float(val)), float(val))
-    return per_day
-
-
 @router.get("/fire-danger")
 async def fire_danger_endpoint(site: str | None = Query(None)):
-    """
-    Local Forest Fire Danger Index (McArthur FFDI, simplified).
-
-    Current value uses the live station readings (temperature, humidity, wind)
-    and the days since the last significant rain (> 2 mm). The 7-day forecast
-    applies the same formula to the Open-Meteo daily outlook, projecting the
-    drought factor forward (rain > 2 mm on a forecast day resets it).
-    """
+    """Local snapshot and peak hourly model estimates through the forecast."""
     s = _resolve_site(site)
     sid = s["site_id"]
     lang = (settings_store.load().get("display") or {}).get("language", "de")
-
-    weather = db.latest_fields(config.BUCKET_WEATHER, "station", site_id=sid)
+    now = datetime.now(db.site_tz(sid)[1])
+    weather = alerts._fresh_latest(config.BUCKET_WEATHER, "station", sid)
     raw = {}
     try:
         raw = await _forecast_raw(s)
     except Exception as exc:  # noqa: BLE001
         log.warning("[%s] forecast fetch for /fire-danger failed: %s", sid, exc)
     cur = raw.get("current") or {}
+    temp, humidity, wind_speed = (weather.get(k) for k in
+                                  ("temperature_outdoor", "humidity_outdoor", "wind_speed"))
+    source = "station"
+    if None in (temp, humidity, wind_speed):
+        temp, humidity, wind_speed = (cur.get(k) for k in
+                                      ("temperature_2m", "relative_humidity_2m", "wind_speed_10m"))
+        source = "openmeteo"
 
-    # Live inputs: prefer the station, fall back to the regional current values.
-    temperature = weather.get("temperature_outdoor")
-    if temperature is None:
-        temperature = cur.get("temperature_2m")
-    humidity = weather.get("humidity_outdoor")
-    if humidity is None:
-        humidity = cur.get("relative_humidity_2m")
-    wind_speed = weather.get("wind_speed")
-    if wind_speed is None:
-        wind_speed = cur.get("wind_speed_10m")
-
-    today = _today_iso(raw)
-    dry_days = fire_danger.days_since_rain(sid, today)
-    df = fire_danger.drought_factor(dry_days)
-
+    rain = fire_danger.daily_rain(sid, 22)
+    today = now.date()
+    live_rain = weather.get("rain_daily")
+    if live_rain is not None:
+        date_key = today.isoformat()
+        timestamp = weather.get("_time")
+        if isinstance(timestamp, datetime) and timestamp.astimezone(now.tzinfo).date() == today:
+            rain[date_key] = max(live_rain, rain.get(date_key, 0.0))
+    dry_days = fire_danger.observed_dry_days(rain, today)
+    df = fire_danger.drought_factor(dry_days) if dry_days is not None else None
     ffdi = None
-    meta = fire_danger.categorise(0.0, lang)
-    if temperature is not None and humidity is not None and wind_speed is not None:
-        ffdi = fire_danger.compute_ffdi(
-            float(temperature), float(humidity), float(wind_speed), df
-        )
-        meta = fire_danger.categorise(ffdi, lang)
-
-    # 7-day forecast: project the drought factor forward day by day.
-    daily = raw.get("daily") or {}
-    days_iso = daily.get("time") or []
-    min_hum = _daily_min_humidity(raw)
-    forecast_list = []
-    proj_dry = dry_days
-    prev_day = today
-    for i, day_iso in enumerate(days_iso):
-        if day_iso < today:
-            continue
-        precip = om._at(daily, "precipitation_sum", i) or 0.0
-        if day_iso != prev_day:
-            # advance the dry-day counter for each elapsed day, resetting on rain
-            proj_dry = 0 if precip > fire_danger.SIGNIFICANT_RAIN_MM else proj_dry + 1
-        elif precip > fire_danger.SIGNIFICANT_RAIN_MM:
-            proj_dry = 0
-        prev_day = day_iso
-        t_max = om._at(daily, "temperature_2m_max", i)
-        wind_max = om._at(daily, "windspeed_10m_max", i)
-        rh = min_hum.get(day_iso)
-        if t_max is None or wind_max is None or rh is None:
-            continue
-        day_df = fire_danger.drought_factor(proj_dry)
-        day_ffdi = fire_danger.compute_ffdi(float(t_max), float(rh), float(wind_max), day_df)
-        forecast_list.append({
-            "date": day_iso,
-            "ffdi": day_ffdi,
-            "category": fire_danger.categorise(day_ffdi, lang)["category"],
-            "color": fire_danger.categorise(day_ffdi, lang)["color"],
-        })
+    if None not in (temp, humidity, wind_speed, df):
+        ffdi = fire_danger.compute_ffdi(float(temp), float(humidity), float(wind_speed), df)
+    meta = fire_danger.categorise(ffdi, lang) if ffdi is not None else {}
+    forecast_list = fire_danger.hourly_outlook(raw, now, rain, dry_days, lang)
 
     return {
         "site_id": sid,
         "ffdi": ffdi,
-        "category": meta["category"],
-        "color": meta["color"],
-        "emoji": meta["emoji"],
-        "label": meta["label"],
-        "label_de": meta["label_de"],
+        "category": meta.get("category"),
+        "color": meta.get("color"),
+        "emoji": meta.get("emoji"),
+        "label": meta.get("label"),
+        "label_de": meta.get("label_de"),
         "drought_days": dry_days,
+        "source": source if ffdi is not None else None,
         "components": {
-            "temperature": _round(temperature),
+            "temperature": _round(temp),
             "humidity": _round(humidity, 0),
             "wind_speed": _round(wind_speed),
-            "drought_factor": round(df, 1),
+            "drought_factor": _round(df, 1),
         },
         "forecast": forecast_list[:7],
     }

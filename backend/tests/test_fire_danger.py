@@ -58,3 +58,47 @@ def test_longest_dry_spell():
         "2026-07-08": 0.0,
     }
     assert fire_danger.longest_dry_spell(rain) == 5  # 02..06
+
+
+def test_missing_rain_is_unknown():
+    from datetime import date
+
+    today = date(2026, 11, 28)
+    assert fire_danger.observed_dry_days({}, today) is None
+    assert fire_danger.observed_dry_days({"2026-11-28": 0, "2026-11-26": 3}, today) is None
+    assert fire_danger.observed_dry_days({"2026-11-28": 0, "2026-11-27": 3}, today) == 1
+
+
+def test_evening_rain_does_not_erase_afternoon_peak():
+    from datetime import datetime, timedelta
+
+    start = datetime(2026, 11, 28, 13)
+    hours = [start + timedelta(hours=i) for i in range(11)]
+    raw = {"hourly": {
+        "time": [x.isoformat() for x in hours],
+        "temperature_2m": [32] * 11,
+        "relativehumidity_2m": [22] * 11,
+        "windspeed_10m": [40] * 11,
+        "precipitation": [0] * 6 + [4] + [0] * 4,
+    }}
+    forecast = fire_danger.hourly_outlook(raw, start, {"2026-11-28": 0}, 10)
+    assert forecast[0]["category"] == "high"
+    assert forecast[0]["ffdi"] == 22
+    assert forecast[0]["peak_time"] < "2026-11-28T20"
+    assert not forecast[0]["partial"]
+    assert forecast[1]["category"] is None
+
+
+def test_observed_wet_before_midnight_applies_as_one_day_next_morning():
+    from datetime import datetime
+
+    raw = {"hourly": {
+        "time": ["2026-11-28T23:00", "2026-11-29T00:00", "2026-11-29T01:00"],
+        "temperature_2m": [10, 10, 32],
+        "relativehumidity_2m": [98, 98, 22],
+        "windspeed_10m": [0, 0, 40],
+        "precipitation": [0, 3, 0],
+    }}
+    result = fire_danger.hourly_outlook(raw, datetime(2026, 11, 28, 23), {}, 10)
+    assert result[1]["ffdi"] == fire_danger.compute_ffdi(32, 22, 40, 0.5)
+    assert result[1]["partial"]

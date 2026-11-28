@@ -151,9 +151,13 @@ def current_alerts(site: dict) -> list[dict]:
     h = _num(weather.get("humidity_outdoor"))
     w = _num(weather.get("wind_speed"))
     if t is not None and h is not None and w is not None:
-        df = fire_danger.drought_factor(fire_danger.days_since_rain(sid))
-        ffdi = fire_danger.compute_ffdi(t, h, w, df)
-        fire_category = fire_danger.categorise(ffdi)["category"]
+        from datetime import datetime
+
+        today = datetime.now(db.site_tz(sid)[1]).date()
+        dry_days = fire_danger.observed_dry_days(fire_danger.daily_rain(sid, 22), today)
+        if dry_days is not None:
+            ffdi = fire_danger.compute_ffdi(t, h, w, fire_danger.drought_factor(dry_days))
+            fire_category = fire_danger.categorise(ffdi)["category"]
 
     return evaluate(thresholds_for(site), weather, energy, fire_category)
 

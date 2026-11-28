@@ -87,6 +87,7 @@ _NUMERIC_LIMITS: dict[str, tuple[float, float]] = {
     "pv_kwp": (0.0, 10_000.0),
     "pv_efficiency": (0.0, 1.0),
     "battery_capacity_kwh": (0.0, 100_000.0),
+    "battery_reserve_pct": (0.0, 100.0),
     "wind_threshold_kmh": (0.0, 500.0),
 }
 
@@ -169,9 +170,16 @@ def _normalise_site(site: dict, existing: dict | None = None) -> dict:
     }
     out = copy.deepcopy(base)
     for key in ("name", "latitude", "longitude", "altitude", "timezone",
-                "pv_kwp", "pv_efficiency", "battery_capacity_kwh", "wind_threshold_kmh"):
+                "pv_kwp", "pv_efficiency", "battery_capacity_kwh", "battery_reserve_pct", "wind_threshold_kmh"):
         if key in site and site[key] is not None:
             out[key] = site[key]
+
+    if "forecast_use_altitude" in site:
+        if not isinstance(site["forecast_use_altitude"], bool):
+            raise ValueError("forecast_use_altitude must be true or false")
+        out["forecast_use_altitude"] = site["forecast_use_altitude"]
+    if out.get("forecast_use_altitude") and out.get("altitude") is None:
+        raise ValueError("altitude is required for the forecast height override")
 
     for key, (lo, hi) in _NUMERIC_LIMITS.items():
         if key in out and out[key] is not None:

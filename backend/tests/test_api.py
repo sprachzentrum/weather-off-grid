@@ -153,3 +153,49 @@ def test_webhook_hides_internal_errors(client, monkeypatch):
 def test_reports_latest_validates_period(client):
     r = client.get("/api/reports/latest?period=../../etc/passwd")
     assert r.status_code == 400
+
+
+def test_model_current_displays_model_timestamp(client, monkeypatch):
+    async def forecast(site):
+        return {"current": {"time": "2026-11-28T05:45", "temperature_2m": 11.4}}
+
+    monkeypatch.setattr(db, "latest_fields", lambda *a, **k: {})
+    monkeypatch.setattr(api_module, "_forecast_raw", forecast)
+    out = client.get("/api/current").json()
+    assert out["weather"]["source"] == "openmeteo"
+    assert out["updated"] == "2026-11-28T05:45:00-03:00"
+
+
+def test_fire_endpoint_missing_rain_is_not_green(client, monkeypatch):
+    async def forecast(site):
+        return {"current": {"temperature_2m": 35, "relative_humidity_2m": 25,
+                            "wind_speed_10m": 30}}
+
+    monkeypatch.setattr(db, "latest_fields", lambda *a, **k: {})
+    monkeypatch.setattr(api_module, "_forecast_raw", forecast)
+    monkeypatch.setattr("forecast.fire_danger.daily_rain", lambda *a: {})
+    out = client.get("/api/fire-danger").json()
+    assert out["ffdi"] is None
+    assert out["category"] is None
+    assert len(out["forecast"]) == 7
+    assert all(row["category"] is None for row in out["forecast"])
+
+
+def test_forecast_elevation_opt_in_invalidates_cached_forecast(monkeypatch):
+    import asyncio
+
+    calls = []
+
+    async def fetch(*a, **kw):
+        calls.append(kw)
+        return {"forecast": len(calls)}
+
+    monkeypatch.setattr(api_module, "_cache", {})
+    monkeypatch.setattr(api_module, "_get_client", lambda: None)
+    monkeypatch.setattr(api_module.om, "fetch_forecast", fetch)
+    site = make_site("somewhere", altitude=1043)
+    assert asyncio.run(api_module._forecast_raw(site)) == {"forecast": 1}
+    opted_in = {**site, "forecast_use_altitude": True}
+    assert asyncio.run(api_module._forecast_raw(opted_in)) == {"forecast": 2}
+    assert asyncio.run(api_module._forecast_raw(opted_in)) == {"forecast": 2}
+    assert calls == [{}, {"elevation": 1043}]

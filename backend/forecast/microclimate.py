@@ -216,9 +216,10 @@ def _build(site_id: str | None) -> dict:
     dir_hits: dict[str, list[int]] = defaultdict(list)
     for day, f, m in pairs:
         prob = _num(f.get("precip_prob"))
-        measured_rain = (_num(m.get("rain")) or 0) >= RAIN_THRESHOLD_MM
-        if prob is None:
+        observed = _num(m.get("rain"))
+        if prob is None or observed is None:
             continue
+        measured_rain = observed >= RAIN_THRESHOLD_MM
         forecast_rain = prob >= 50
         if forecast_rain:
             fc_rain += 1
@@ -264,10 +265,11 @@ def _build(site_id: str | None) -> dict:
     abs_tmax = []
     for day, f, m in pairs:
         prob = _num(f.get("precip_prob"))
-        if prob is not None:
+        observed = _num(m.get("rain"))
+        if prob is not None and observed is not None:
             total += 1
             predicted = prob >= 50
-            actual = (_num(m.get("rain")) or 0) >= RAIN_THRESHOLD_MM
+            actual = observed >= RAIN_THRESHOLD_MM
             correct += int(predicted == actual)
     for d in all_tmax_diff:
         abs_tmax.append(abs(d))
@@ -287,6 +289,7 @@ def _build(site_id: str | None) -> dict:
         "days_of_data": n,
         "confidence": round(confidence, 2),
         "rain_forecast_accuracy": round(correct / total, 3) if total else None,
+        "rain_days_evaluated": total,
         "avg_temp_deviation": round(_median(abs_tmax), 2) if abs_tmax else None,
         "typical_wind_correction": wind_scale.get("overall", 1.0),
         # Exposed for debugging the correction values directly from /api/microclimate.

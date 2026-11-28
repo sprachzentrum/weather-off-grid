@@ -179,3 +179,105 @@ def longest_dry_spell(rain: dict[str, float]) -> int:
         longest = max(longest, run)
         d = date.fromordinal(d.toordinal() + 1)
     return longest
+
+
+def observed_dry_days(rain: dict[str, float], today, current_mm: float | None = None) -> int | None:
+    """Unknown is not dry. Stop at the first gap before the last wet day.
+
+    Beyond 20 confirmed dry days the model's drought factor is already capped.
+    """
+    from datetime import timedelta
+
+    for elapsed in range(21):
+        day = (today - timedelta(days=elapsed)).isoformat()
+        value = rain.get(day)
+        if elapsed == 0 and current_mm is not None:
+            value = current_mm if value is None else max(value, current_mm)
+        if value is None:
+            return None
+        if value > SIGNIFICANT_RAIN_MM:
+            return elapsed
+    return 20
+
+
+def hourly_outlook(raw: dict, now, rain: dict[str, float], dry_days: int | None,
+                   lang: str = "de") -> list[dict]:
+    """Daily maxima of simultaneous hourly conditions, from local time now.
+
+    Forecast precipitation is for the preceding hour. Use each hour's FFDI
+    before crediting rain from that interval, so a later downpour can't erase
+    earlier dangerous conditions. Do not double count the interval straddling now.
+    """
+    from datetime import datetime, timedelta
+
+    hourly = raw.get("hourly") or {}
+    out = {}
+    today = now.date()
+    day = today
+    rain_today = rain.get(today.isoformat())
+    accum = rain_today if rain_today is not None else 0.0
+    precip_day = today
+    now_local = now.replace(tzinfo=None)
+    expected_start = now_local.replace(minute=0, second=0, microsecond=0)
+    if expected_start < now_local:
+        expected_start += timedelta(hours=1)
+    rain_contiguous = True
+    previous = None
+
+    def field(key, idx):
+        values = hourly.get(key) or []
+        return values[idx] if idx < len(values) else None
+
+    for i, stamp in enumerate(hourly.get("time") or []):
+        try:
+            clock = datetime.fromisoformat(stamp)
+        except (ValueError, TypeError):
+            continue
+        if clock < expected_start or not 0 <= (clock.date() - today).days < 7:
+            continue
+        next_day = clock.date()
+        if next_day != day:
+            if dry_days is not None:
+                dry_days += (next_day - day).days
+            day = next_day
+        if clock != (expected_start if previous is None else previous + timedelta(hours=1)):
+            rain_contiguous = False
+        previous = clock
+        entry = out.setdefault(day, [])
+        temp = field("temperature_2m", i)
+        humidity = field("relativehumidity_2m", i)
+        if humidity is None:
+            humidity = field("relative_humidity_2m", i)
+        wind = field("windspeed_10m", i)
+        if wind is None:
+            wind = field("wind_speed_10m", i)
+        value = None
+        if dry_days is not None and None not in (temp, humidity, wind):
+            value = compute_ffdi(temp, humidity, wind, drought_factor(dry_days))
+        entry.append((value, clock))
+        if clock - timedelta(hours=1) < now_local:
+            continue
+        amount = field("precipitation", i)
+        if amount is None:
+            rain_contiguous = False
+        elif rain_contiguous:
+            interval_day = (clock - timedelta(hours=1)).date()
+            if interval_day != precip_day:
+                precip_day, accum = interval_day, 0.0
+            accum += amount
+            if accum > SIGNIFICANT_RAIN_MM:
+                dry_days = (day - interval_day).days
+    result = []
+    for offset in range(7):
+        target = today + timedelta(days=offset)
+        rows = out.get(target, [])
+        available = [(v, c) for v, c in rows if v is not None]
+        peak, when = max(available, default=(None, None))
+        hours = max(0, 24 - int((expected_start - now_local.replace(hour=0, minute=0, second=0, microsecond=0)).total_seconds() // 3600)) if offset == 0 else 24
+        result.append({
+            "date": target.isoformat(), "ffdi": peak,
+            "peak_time": when.isoformat() if when is not None else None,
+            "category": categorise(peak, lang)["category"] if peak is not None else None,
+            "partial": len(available) < hours,
+        })
+    return result

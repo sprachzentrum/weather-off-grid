@@ -153,3 +153,18 @@ def test_site_timezone_name(temp_settings):
     assert settings_store.site_timezone_name("alpha") == "Europe/Berlin"
     # unknown id falls back to the default site's tz
     assert settings_store.site_timezone_name("nope") == "Europe/Berlin"
+
+
+def test_forecast_height_override_is_explicit(temp_settings):
+    saved = settings_store.upsert_site({"name": "Height test", "altitude": 1043})
+    assert not saved.get("forecast_use_altitude")
+    saved = settings_store.upsert_site({"site_id": saved["site_id"], "forecast_use_altitude": True})
+    assert saved["altitude"] == 1043
+    assert saved["forecast_use_altitude"] is True
+
+
+def test_battery_reserve_is_validated_and_keeps_zero(temp_settings):
+    saved = settings_store.upsert_site({"name": "Reserve test", "battery_reserve_pct": 0})
+    assert saved["battery_reserve_pct"] == 0
+    with pytest.raises(ValueError):
+        settings_store.upsert_site({"site_id": saved["site_id"], "battery_reserve_pct": 101})

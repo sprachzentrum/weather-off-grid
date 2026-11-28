@@ -143,6 +143,14 @@
   .fire-7d{display:flex;gap:7px;flex-wrap:wrap;flex:1;min-width:210px;justify-content:flex-end}
   .fire-day{text-align:center;font-size:.66rem;color:var(--dim)}
   .fire-day .pt{display:block;width:22px;height:22px;border-radius:7px;margin:0 auto 3px}
+  .fire-outlook{flex:2 1 340px;min-width:0}
+  .fire-outlook .fire-7d{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));min-width:0;gap:6px;margin:6px 0}
+  .risk-day{padding:5px 3px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+  .risk-day b{display:block;color:var(--txt);font-size:.74rem}
+  .risk-foot{margin-top:8px;font-size:.78rem;color:var(--dim)}
+  .sun #updated{overflow-wrap:anywhere}
+  @media (max-width:520px){.fire-wrap{gap:12px;align-items:flex-start}.fire-outlook{flex-basis:100%}.sun{flex-wrap:wrap;gap:6px 14px}.bat-stats{min-width:0;grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}}
+
   .frost-foot{margin-top:12px;padding-top:10px;border-top:1px solid #22223f;font-size:.86rem;display:flex;gap:22px;flex-wrap:wrap}
   .pcal-now{margin-bottom:12px;font-size:.9rem}
   .pcal-sort{margin-bottom:10px;font-size:.82rem;color:var(--dim);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -224,6 +232,7 @@
   #setup pre{background:var(--bg);padding:14px;border-radius:10px;overflow-x:auto;font-size:.8rem;margin:12px 0}
 
   @media (max-width:480px){.cur-grid{grid-template-columns:repeat(2,1fr)}.hero{grid-column:span 2}}
+  @media (max-width:360px){.charts{grid-template-columns:minmax(0,1fr)}.chart-card{min-width:0}.chart-wrap canvas{max-width:100%}}
 </style>
 </head>
 <body>
@@ -266,7 +275,7 @@
 
   <div id="banner" class="banner"></div>
   <!-- Fire-danger warning banner (very high / extreme only) -->
-  <div id="fire-banner" class="banner err"></div>
+  <div id="fire-banner" class="banner err" role="status"></div>
   <!-- Frost warning banner (frost expected tonight) -->
   <div id="frost-banner" class="banner warn"></div>
   <!-- Threshold alerts (configurable per site, /api/alerts) -->
@@ -298,7 +307,7 @@
   </section>
 
   <!-- Fire danger (between Zambretti and the 7-day forecast) -->
-  <section id="sec-firedanger">
+  <section id="sec-firedanger" tabindex="-1">
     <h2>🔥 <span data-i18n="fire_danger">Feuerrisiko</span> <span class="pill" data-i18n="fire_ffdi">FFDI</span></h2>
     <div class="card" id="firedanger"><div class="skeleton" data-i18n="loading">Lade …</div></div>
   </section>
@@ -368,7 +377,8 @@
    i18n
    ============================================================ */
 const I18N = {
-  de:{loading:"Lade …",sunrise:"Aufgang",sunset:"Untergang",updated:"Stand",battery:"Batterie",energy:"Energie",
+  de:{risk_now:"Jetzt",risk_peak:"Höchster Wert ab jetzt",no_data:"Keine Daten",risk_partial:"lückenhaft",risk_note:"vereinfachter Wetterindex, keine amtliche Warnstufe",risk_official:"Zum amtlichen Index Córdoba",src_station:"Wetterstation",src_model:"Modell Open-Meteo",no_timestamp:"Messzeit unbekannt",pv_model:"Mit PV (Modell)",forecast_horizon:"Prognose reicht {n} Tage",usable_reserve:"Bis {n} % Reserve",load_meter:"Ø gemessene Last",energy_balance:"Ø aus PV & Akku geschätzt",night_extrapolated:"Ø aus Nachtlast geschätzt",regional_rain:"Regionale Regentreffer",rain_count:"{n} Tage mit Regenmessung",risk_dry:"Tage seit Regen > 2 mm",
+    loading:"Lade …",sunrise:"Aufgang",sunset:"Untergang",updated:"Stand",battery:"Batterie",energy:"Energie",
     current_weather:"Aktuelles Wetter",forecast_7d:"7-Tage-Vorhersage",next_24h:"Nächste 24 Stunden",
     charts:"Verlauf & Prognose",ch_temp:"Temperatur (°C)",ch_wind:"Wind & Böen (km/h)",ch_rain:"Niederschlag (mm)",
     ch_press:"Luftdruck (hPa)",ch_soc:"Batterie SOC (%)",ch_pv:"PV-Leistung (W)",ch_night:"Nachtverbrauch (kWh)",offgrid:"Off-Grid",
@@ -387,7 +397,7 @@ const I18N = {
     local_forecast:"Lokale Prognose",zambretti_pill:"6–12 h · Zambretti",lf_vs:"vs. Open-Meteo",
     lf_local:"Lokal",lf_regional:"Open-Meteo",lf_rain:"Regen",lf_norain:"kein Regen",
     lf_agree:"Lokal & Open-Meteo einig",lf_nopressure:"Keine Druckdaten verfügbar",lf_age:"Messung vor {n} Min",
-    lf_calib:"Barometer prüfen: Ø {n} hPa Abweichung zu Open-Meteo – rel. Luftdruck in der Ecowitt-App kalibrieren",
+    lf_calib:"Barometer prüfen: Ø {n} hPa Abweichung zu Open-Meteo – vor einer Kalibrierung mehrere Tage vergleichen",
     fire_danger:"Feuerrisiko",fire_ffdi:"FFDI",fire_days_norain:"Tage ohne Regen",
     fire_warning:"Feuerrisiko {label} — höchste Vorsicht",fire_nodata:"Keine Sensordaten für den Feuerindex",
     frost_title:"Frost & Obstbau",frost_pill:"FROST",frost_nodata:"Keine Frostdaten verfügbar",
@@ -404,7 +414,8 @@ const I18N = {
     season_nodata:"Noch zu wenig Stationshistorie für eine Auswertung.",season_note:"Je mehr Winter aufgezeichnet sind, desto belastbarer die Aussage.",
     theme_auto:"Design: automatisch",theme_light:"Design: hell",theme_dark:"Design: dunkel",stale:"Daten veraltet",
     months_short:["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"]},
-  en:{loading:"Loading …",sunrise:"Sunrise",sunset:"Sunset",updated:"Updated",battery:"Battery",energy:"Energy",
+  en:{risk_now:"Now",risk_peak:"Peak from now",no_data:"No data",risk_partial:"partial",risk_note:"simplified weather index, not an official alert",risk_official:"Official Córdoba index",src_station:"Weather station",src_model:"Open-Meteo model",no_timestamp:"Unknown observation time",pv_model:"With PV (model)",forecast_horizon:"Forecast covers {n} days",usable_reserve:"Until {n}% reserve",load_meter:"Mean metered load",energy_balance:"Mean estimate from PV & battery",night_extrapolated:"Mean estimate from overnight load",regional_rain:"Regional rain accuracy",rain_count:"{n} days with rain observations",risk_dry:"days since rain > 2 mm",
+    loading:"Loading …",sunrise:"Sunrise",sunset:"Sunset",updated:"Updated",battery:"Battery",energy:"Energy",
     current_weather:"Current weather",forecast_7d:"7-day forecast",next_24h:"Next 24 hours",
     charts:"History & forecast",ch_temp:"Temperature (°C)",ch_wind:"Wind & gusts (km/h)",ch_rain:"Precipitation (mm)",
     ch_press:"Pressure (hPa)",ch_soc:"Battery SOC (%)",ch_pv:"PV power (W)",ch_night:"Night consumption (kWh)",offgrid:"Off-grid",
@@ -423,7 +434,7 @@ const I18N = {
     local_forecast:"Local outlook",zambretti_pill:"6–12 h · Zambretti",lf_vs:"vs. Open-Meteo",
     lf_local:"Local",lf_regional:"Open-Meteo",lf_rain:"rain",lf_norain:"no rain",
     lf_agree:"Local & Open-Meteo agree",lf_nopressure:"No pressure data available",lf_age:"reading {n} min ago",
-    lf_calib:"Check barometer: avg {n} hPa off Open-Meteo – calibrate relative pressure in the Ecowitt app",
+    lf_calib:"Check barometer: avg {n} hPa off Open-Meteo – compare over several days before calibrating",
     fire_danger:"Fire danger",fire_ffdi:"FFDI",fire_days_norain:"days without rain",
     fire_warning:"Fire danger {label} — extreme caution",fire_nodata:"No sensor data for the fire index",
     frost_title:"Frost & orchard",frost_pill:"FROST",frost_nodata:"No frost data available",
@@ -440,7 +451,8 @@ const I18N = {
     season_nodata:"Not enough station history yet for an analysis.",season_note:"The more winters recorded, the more reliable the verdict.",
     theme_auto:"Theme: auto",theme_light:"Theme: light",theme_dark:"Theme: dark",stale:"data stale",
     months_short:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]},
-  es:{loading:"Cargando …",sunrise:"Amanecer",sunset:"Atardecer",updated:"Actualizado",battery:"Batería",energy:"Energía",
+  es:{risk_now:"Ahora",risk_peak:"Máximo desde ahora",no_data:"Sin datos",risk_partial:"datos parciales",risk_note:"índice meteorológico simplificado, no es una alerta oficial",risk_official:"Índice oficial de Córdoba",src_station:"Estación meteorológica",src_model:"Modelo Open-Meteo",no_timestamp:"Hora de medición desconocida",pv_model:"Con solar (modelo)",forecast_horizon:"Pronóstico de {n} días",usable_reserve:"Hasta la reserva del {n} %",load_meter:"Consumo medio medido",energy_balance:"Estimación media con solar y batería",night_extrapolated:"Estimación media a partir del consumo nocturno",regional_rain:"Acierto de lluvia regional",rain_count:"{n} días con datos de lluvia",risk_dry:"días desde la última lluvia > 2 mm",
+    loading:"Cargando …",sunrise:"Amanecer",sunset:"Atardecer",updated:"Actualizado",battery:"Batería",energy:"Energía",
     current_weather:"Tiempo actual",forecast_7d:"Pronóstico 7 días",next_24h:"Próximas 24 horas",
     charts:"Historial y pronóstico",ch_temp:"Temperatura (°C)",ch_wind:"Viento y ráfagas (km/h)",ch_rain:"Precipitación (mm)",
     ch_press:"Presión (hPa)",ch_soc:"SOC batería (%)",ch_pv:"Potencia FV (W)",ch_night:"Consumo nocturno (kWh)",offgrid:"Off-grid",
@@ -459,7 +471,7 @@ const I18N = {
     local_forecast:"Pronóstico local",zambretti_pill:"6–12 h · Zambretti",lf_vs:"vs. Open-Meteo",
     lf_local:"Local",lf_regional:"Open-Meteo",lf_rain:"lluvia",lf_norain:"sin lluvia",
     lf_agree:"Local y Open-Meteo coinciden",lf_nopressure:"Sin datos de presión",lf_age:"medición hace {n} min",
-    lf_calib:"Revisar barómetro: Ø {n} hPa de desvío vs Open-Meteo – calibrar presión relativa en la app Ecowitt",
+    lf_calib:"Revisar barómetro: Ø {n} hPa de desvío vs Open-Meteo – comparar durante varios días antes de calibrar",
     fire_danger:"Riesgo de incendio",fire_ffdi:"FFDI",fire_days_norain:"días sin lluvia",
     fire_warning:"Riesgo de incendio {label} — máxima precaución",fire_nodata:"Sin datos del sensor para el índice",
     frost_title:"Heladas y huerta",frost_pill:"HELADA",frost_nodata:"Sin datos de heladas",
@@ -692,7 +704,7 @@ function renderBattery(cur, energyToday, autonomy){
     const msg = SITECFG.has_battery ? t("battery_no_data") : t("no_battery");
     $("battery").innerHTML = `<div class="skeleton">${msg}</div>`; return;
   }
-  const soc = b.battery_soc ?? 0;
+  const soc = b.battery_soc;
   const color = soc>50?"var(--good)":soc>20?"var(--warn)":"var(--bad)";
   const power = b.battery_power ?? 0;
   let flow = `<span class="flow idle">${t("idle")}</span>`;
@@ -703,7 +715,11 @@ function renderBattery(cur, energyToday, autonomy){
     <div class="v">${v}<small> ${unit}</small></div>${extra}</div>`;
   const aColor = a.status==="green"?"var(--good)":a.status==="yellow"?"var(--warn)":a.status==="red"?"var(--bad)":"var(--dim)";
   const aTxt = a.autonomy_days!=null ? (a.autonomy_capped?"&gt; ":"≈ ")+fmt(a.autonomy_days,1) : "–";
-  const aExtra = a.autonomy_no_pv_days!=null ? `<div class="sub">${t("no_pv")} ≈ ${fmt(a.autonomy_no_pv_days,1)} ${t("days")}</div>` : "";
+  const aExtra = [
+    a.autonomy_capped ? t("forecast_horizon", {n: fmt(a.autonomy_days,1)}) : null,
+    a.autonomy_no_pv_days!=null ? `${t("no_pv")} ≈ ${fmt(a.autonomy_no_pv_days,1)} ${t("days")}` : null,
+    a.consumption_source ? `${t(a.consumption_source)} · ${fmt(a.daily_consumption_kwh,1)} kWh/24 h` : null,
+  ].filter(Boolean).map(v => `<div class="sub">${v}</div>`).join("");
   const nightExtra = a.night_power_w!=null ? `<div class="sub">${fmt0(a.night_power_w)} W · ${fmt(a.night_hours,0)} ${t("hours")}</div>` : "";
   const balTxt = a.daily_balance_kwh!=null ? (a.daily_balance_kwh>0?"+":"")+fmt(a.daily_balance_kwh,1) : "–";
   $("battery").innerHTML = `
@@ -711,7 +727,7 @@ function renderBattery(cur, energyToday, autonomy){
       <div class="bat-cap"></div>
       <div class="bat-body">
         <div class="bat-fill" style="height:${Math.max(3,Math.min(100,soc))}%;background:${color}"></div>
-        <div class="bat-soc">${fmt0(soc)}%</div>
+        <div class="bat-soc">${soc != null ? fmt0(soc) + "%" : "–"}</div>
       </div>
     </div>
     <div class="bat-stats">
@@ -721,18 +737,19 @@ function renderBattery(cur, energyToday, autonomy){
       ${stat("🔌 "+t("voltage"), fmt(b.battery_voltage,1), "V")}
       ${stat("☀️ "+t("today_pv"), fmt(e.pv_energy_today,1), "kWh")}
       ${stat("🏠 "+t("today_load"), fmt(e.load_energy_today,1), "kWh")}
-      <div class="stat"><div class="k">⏳ ${t("autonomy")}</div>
+      <div class="stat"><div class="k">⏳ ${t("pv_model")}</div>
         <div class="v" style="color:${aColor}">${aTxt}<small> ${t("days")}</small></div>${aExtra}</div>
+      ${a.usable_kwh != null ? stat("🔋 "+t("usable_reserve",{n:fmt0(a.reserve_pct)}),fmt(a.usable_kwh,1),"kWh") : ""}
       ${stat("🌙 "+t("night_use"), a.night_consumption_kwh!=null?fmt(a.night_consumption_kwh,1):"–", "kWh", nightExtra)}
       ${stat("⚖️ "+t("daily_balance"), balTxt, "kWh")}
     </div>`;
 }
 
-function renderCurrent(cur, lf){
+function renderCurrent(cur, lf, stale){
   const w = cur.weather || {};
   const {ico,desc} = wmo(cur.weather_code ?? 1, cur.is_day !== 0);
-  $("cur-src").textContent = w.source==="station" ? "● LIVE" : "Open-Meteo";
-  $("cur-src").className = "pill" + (w.source==="station"?" live":"");
+  $("cur-src").textContent = w.source==="station" ? (stale ? t("stale") : "● LIVE") : "Open-Meteo";
+  $("cur-src").className = "pill" + (w.source==="station" && !stale ? " live" : "");
   const wd = w.wind_direction;
   const compass = (wd===null||wd===undefined)?"":`<div class="compass"><span class="n">N</span>
     <div class="needle" style="transform:translate(-50%,-100%) rotate(${wd}deg)"></div></div>`;
@@ -809,27 +826,26 @@ function renderLocalForecast(lf){
 
 function renderFireDanger(fd){
   const el = $("firedanger");
-  if(!fd || fd.ffdi==null){ el.innerHTML = `<div class="skeleton">${t("fire_nodata")}</div>`; updateFireBanner(null); return; }
-  const cat = FIRE_CAT[fd.category] || FIRE_CAT.low;
-  const label = cat[LANG] || cat.de;
-  const c = fd.components || {};
-  const sub = `${fd.drought_days} ${t("fire_days_norain")} · ${fmt0(c.humidity)}% ${t("humidity")} · ${fmt0(c.wind_speed)} km/h ${t("wind")}`;
-  const dots = (fd.forecast||[]).map(d=>{
-    const fc = FIRE_CAT[d.category] || FIRE_CAT.low;
-    return `<div class="fire-day"><span class="pt" style="background:${fc.color}" title="FFDI ${fmt(d.ffdi)}"></span>${weekday(d.date)}</div>`;
+  const cat = fd && fd.ffdi != null ? FIRE_CAT[fd.category] : null;
+  const c = fd?.components || {};
+  const sub = cat ? `${t(fd.source === "openmeteo" ? "src_model" : "src_station")} · ${fd.drought_days} ${t("risk_dry")} · ${fmt0(c.humidity)}% · ${fmt0(c.wind_speed)} km/h` : t("fire_nodata");
+  const forecast = (fd?.forecast || []).map(d => {
+    const fc = FIRE_CAT[d.category];
+    const label = fc ? fc[LANG] || fc.de : t("no_data");
+    const stamp = d.peak_time?.slice(11,16);
+    return `<div class="fire-day risk-day"><span>${weekday(d.date)}</span>
+      <b>${fc ? fc.emoji + " " : ""}${label}</b><span>${fc ? fmt(d.ffdi) + (stamp ? " · " + stamp : "") : "–"}</span>
+      ${fc && d.partial ? `<div>${t("risk_partial")}</div>` : ""}</div>`;
   }).join("");
   el.innerHTML = `<div class="fire-wrap">
-    <div class="fire-main">
-      <div class="fire-emoji">${cat.emoji}</div>
-      <div>
-        <div class="fire-num" style="color:${cat.color}">${fmt(fd.ffdi)}</div>
-        <div class="fire-cat" style="color:${cat.color}">${label}</div>
-        <div class="fire-sub">${sub}</div>
-      </div>
-    </div>
-    <div class="fire-7d">${dots}</div>
-  </div>`;
-  updateFireBanner(fd);
+    <div class="fire-main"><div><div class="fire-sub">${t("risk_now")}</div>
+      <div class="fire-num" style="color:${cat?.color || "var(--dim)"}">${cat ? fmt(fd.ffdi) : "–"}</div>
+      <div class="fire-cat">${cat ? cat.emoji + " " + (cat[LANG] || cat.de) : t("no_data")}</div>
+      <div class="fire-sub">${sub}</div></div></div>
+    <div class="fire-outlook"><div class="fire-sub">${t("risk_peak")}</div>
+      <div class="fire-7d">${forecast || t("no_data")}</div></div></div>
+    <p class="risk-foot">FFDI: ${t("risk_note")}. <a href="https://www.idecor.gob.ar/mapas/indice-meteorologico-de-peligro-de-incendios-fwi-diario/">${t("risk_official")}</a></p>`;
+  updateFireBanner(cat ? fd : null);
 }
 function updateFireBanner(fd){
   const b = $("fire-banner");
@@ -1047,7 +1063,7 @@ function renderMicroclimate(mc){
   }
   const pct = v => v==null?"–":fmt0(v*100)+" %";
   el.innerHTML = `<div class="grid mc-grid">
-    <div class="mc-card"><div class="v">${pct(mc.rain_forecast_accuracy)}</div><div class="k">${t("hit_rate")}</div></div>
+    <div class="mc-card"><div class="v">${pct(mc.rain_forecast_accuracy)}</div><div class="k">${t("regional_rain")}</div><div class="sub">${mc.rain_days_evaluated!=null ? t("rain_count",{n:mc.rain_days_evaluated}) : ""}</div></div>
     <div class="mc-card"><div class="v">${fmt(mc.avg_temp_deviation)}°</div><div class="k">${t("temp_dev")}</div></div>
     <div class="mc-card"><div class="v">×${fmt(mc.typical_wind_correction,2)}</div><div class="k">${t("wind_corr")}</div></div>
     <div class="mc-card"><div class="v">${mc.days_of_data}</div><div class="k">${t("days_data")}</div></div>
@@ -1132,11 +1148,19 @@ function renderStatusStrip(res){
     if(prob!=null) items.push(`<span class="st-item"><span class="e">☔</span><b>${fmt0(prob)} %</b><small>${t("rain")}</small></span>`);
   }
   const fd = res.fireDanger;
-  if(fd && fd.category){
-    const c = FIRE_CAT[fd.category] || FIRE_CAT.low;
-    items.push(`<span class="st-item"><span class="e">${c.emoji}</span><b style="color:${c.color}">${c[LANG]||c.de}</b><small>${t("fire_danger")}</small></span>`);
+  if(fd){
+    const today = fd.forecast?.[0];
+    const d = today || fd;
+    const c = d.ffdi!=null ? FIRE_CAT[d.category] : null;
+    const label = c ? (c[LANG] || c.de) : t("no_data");
+    items.push(`<a class="st-item" href="#sec-firedanger" data-section="sec-firedanger"><span class="e">${c?.emoji || "⚪"}</span><b style="color:${c?.color || "var(--dim)"}">${label}</b><small>${t("fire_danger")} · ${t(d === today ? "risk_peak" : "risk_now")}</small></a>`);
   }
   el.innerHTML = items.length ? items.join("") : `<div class="skeleton">–</div>`;
+  el.querySelector("[data-section]")?.addEventListener("click", event => {
+    event.preventDefault(); // URL hash is reserved for site selection.
+    $("sec-firedanger").scrollIntoView({block:"start"});
+    $("sec-firedanger").focus({preventScroll:true});
+  });
 }
 
 function updateAlertBanner(al){
@@ -1157,9 +1181,9 @@ function banner(msg,type,html=false){ const b=$("banner"); if(html) b.innerHTML=
 function clearBanner(){ if(_firstRunBanner) return; $("banner").className="banner"; }
 
 async function refresh(){
-  const pv = SITECFG.pv_kwp || CFG.PV_KWP || 3.6;
-  const eff = SITECFG.pv_efficiency || CFG.PV_EFFICIENCY || 0.75;
-  const cap = SITECFG.battery_capacity_kwh || CFG.BATTERY_CAPACITY_KWH || 9.6;
+  const pv = SITECFG.pv_kwp ?? CFG.PV_KWP ?? 3.6;
+  const eff = SITECFG.pv_efficiency ?? CFG.PV_EFFICIENCY ?? 0.75;
+  const cap = SITECFG.battery_capacity_kwh ?? CFG.BATTERY_CAPACITY_KWH ?? 9.6;
   const calls = {
     current: api(siteParam("/current")),
     localforecast: api(siteParam("/local-forecast")),
@@ -1179,11 +1203,12 @@ async function refresh(){
     alerts: api(siteParam("/alerts")),
   };
   const results = {}; let anyCached=false, anyOk=false, oldest=Date.now();
-  for(const [key,p] of Object.entries(calls)){
+  // Observe all concurrent failures immediately; keep rendering partial data.
+  await Promise.all(Object.entries(calls).map(async ([key,p]) => {
     try{ const r=await p; results[key]=r.data; anyOk=true; if(r.cached){anyCached=true; if(r.age)oldest=Math.min(oldest,r.age);} }
     catch(e){ results[key]=null; }
-  }
-  if(!anyOk){ banner(t("no_conn"),"err"); return; }
+  }));
+  if(!anyOk){ renderFireDanger(null); banner(t("no_conn"),"err"); return; }
 
   if(results.current){
     const c=results.current;
@@ -1193,17 +1218,19 @@ async function refresh(){
     // for live data.
     const up = $("updated");
     const ageMs = c.updated ? Date.now() - new Date(c.updated).getTime() : null;
-    const stale = ageMs!=null && ageMs > 2*REFRESH*1000;
-    up.textContent = (stale?"⚠ ":"") + (c.updated ? hhmm(c.updated) : new Date().toLocaleTimeString(LANG,{hour:"2-digit",minute:"2-digit"}));
+    const known = ageMs!=null && Number.isFinite(ageMs);
+    const stale = !known || ageMs > 2*REFRESH*1000;
+    const src = c.weather?.source === "openmeteo" ? t("src_model") : t("src_station");
+    up.textContent = (stale?"⚠ ":"") + src + " · " + (known ? hhmm(c.updated) : t("no_timestamp"));
     up.classList.toggle("stale", stale);
     up.title = stale ? t("stale") : "";
     if(CFG.SHOW_BATTERY!==false) renderBattery(c, results.energyToday, results.autonomy);
-    renderCurrent(c, results.localforecast);
+    renderCurrent(c, results.localforecast, stale);
   }
   renderStatusStrip(results);
   updateAlertBanner(results.alerts);
   if(results.localforecast) renderLocalForecast(results.localforecast);
-  if(results.fireDanger) renderFireDanger(results.fireDanger);
+  renderFireDanger(results.fireDanger);
   if(results.frost) renderFrost(results.frost);
   if(results.planting) renderPlanting(results.planting);
   if(results.season) renderSeason(results.season);

@@ -774,21 +774,18 @@ async def fire_danger_endpoint(site: str | None = Query(None)):
                                       ("temperature_2m", "relative_humidity_2m", "wind_speed_10m"))
         source = "openmeteo"
 
-    rain = fire_danger.daily_rain(sid, 22)
-    today = now.date()
     live_rain = weather.get("rain_daily")
-    if live_rain is not None:
-        date_key = today.isoformat()
-        timestamp = weather.get("_time")
-        if isinstance(timestamp, datetime) and timestamp.astimezone(now.tzinfo).date() == today:
-            rain[date_key] = max(live_rain, rain.get(date_key, 0.0))
-    dry_days = fire_danger.observed_dry_days(rain, today)
-    df = fire_danger.drought_factor(dry_days) if dry_days is not None else None
+    timestamp = weather.get("_time")
+    if not (isinstance(timestamp, datetime) and timestamp.astimezone(now.tzinfo).date() == now.date()):
+        live_rain = None
+    drought = await asyncio.to_thread(fire_danger.site_drought, s, now.date(), raw, live_rain)
+    df = drought.get("df")
     ffdi = None
     if None not in (temp, humidity, wind_speed, df):
         ffdi = fire_danger.compute_ffdi(float(temp), float(humidity), float(wind_speed), df)
     meta = fire_danger.categorise(ffdi, lang) if ffdi is not None else {}
-    forecast_list = fire_danger.hourly_outlook(raw, now, rain, dry_days, lang)
+    forecast_list = fire_danger.hourly_outlook(raw, now, drought, lang)
+    dry_days = drought.get("days_since_rain")
 
     return {
         "site_id": sid,
@@ -799,13 +796,18 @@ async def fire_danger_endpoint(site: str | None = Query(None)):
         "label": meta.get("label"),
         "label_de": meta.get("label_de"),
         "drought_days": dry_days,
+        "days_since_soaking": drought.get("days_since_soaking"),
         "source": source if ffdi is not None else None,
         "components": {
             "temperature": _round(temp),
             "humidity": _round(humidity, 0),
             "wind_speed": _round(wind_speed),
             "drought_factor": _round(df, 1),
+            "kbdi": drought.get("kbdi"),
+            "last_rain_mm": drought.get("event_mm"),
         },
+        "rain_sources": drought.get("sources"),
+        "rain_gaps_21d": drought.get("gaps_21d"),
         "forecast": forecast_list[:7],
     }
 

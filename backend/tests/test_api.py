@@ -174,6 +174,8 @@ def test_fire_endpoint_missing_rain_is_not_green(client, monkeypatch):
     monkeypatch.setattr(db, "latest_fields", lambda *a, **k: {})
     monkeypatch.setattr(api_module, "_forecast_raw", forecast)
     monkeypatch.setattr("forecast.fire_danger.daily_rain", lambda *a: {})
+    monkeypatch.setattr("forecast.fire_danger._daily_field", lambda *a: {})
+    monkeypatch.setattr("forecast.fire_danger.openmeteo_archive_daily", lambda *a, **k: {})
     out = client.get("/api/fire-danger").json()
     assert out["ffdi"] is None
     assert out["category"] is None

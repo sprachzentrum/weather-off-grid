@@ -70,6 +70,11 @@ LONGITUDE = _get_float("LONGITUDE", -64.7916)
 ALTITUDE = _get_float("ALTITUDE", 1000.0)
 TIMEZONE = _get("TIMEZONE", "America/Argentina/Cordoba")
 
+# Fire danger: mean annual rainfall (mm) for the KBDI soil-dryness term of the
+# drought factor. Sierras de Córdoba: roughly 700-900 mm. A site can override it
+# with "annual_rain_mm".
+FIRE_ANNUAL_RAIN_MM = _get_float("FIRE_ANNUAL_RAIN_MM", 800.0)
+
 # ── Server ────────────────────────────────────────────────────────────────
 BACKEND_PORT = _get_int("BACKEND_PORT", 8000)
 

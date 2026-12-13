@@ -50,7 +50,8 @@ def test_alerts_endpoint(client, monkeypatch):
         return {"temperature_outdoor": 22.0, "wind_speed": 10.0, "_time": now}
 
     monkeypatch.setattr(db, "latest_fields", fake_latest)
-    monkeypatch.setattr("forecast.fire_danger.days_since_rain", lambda sid, today=None: 0)
+    monkeypatch.setattr("forecast.fire_danger.site_drought",
+                        lambda *a, **k: {"df": 0.0, "kbdi": 0.0, "days_since_rain": 0})
     r = client.get("/api/alerts")
     assert r.status_code == 200
     body = r.json()

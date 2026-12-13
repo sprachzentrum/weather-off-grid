@@ -37,3 +37,11 @@ Thumbs.db
 
 # Logs
 *.log
+
+# SSH-Schlüssel und Rohexporte (Schlüssel lag am 13.12.2026 ungeschützt im Repo-Ordner)
+deploy_key
+deploy_key.pub
+*.pem
+id_*
+import/*.xlsx
+*.xlsx

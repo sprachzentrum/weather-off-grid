@@ -29,7 +29,9 @@ from __future__ import annotations
 # Each entry: stable key, category, emoji, localized names, and month lists for
 # direct sowing, transplanting and harvest. `frost_sensitive` flags crops that
 # must wait until after the last frost. `days` is approximate days to harvest
-# (None for trees).
+# (None for trees), counted from direct sowing - or, for crops that are raised
+# and planted out (non-empty `transplant`), from planting out. The calendar adds
+# that reference point as `days_from` ("sow" / "transplant").
 CROPS: list[dict] = [
     # ── Vegetables ──────────────────────────────────────────────────────────
     {"key": "carrot", "category": "vegetable", "emoji": "🥕", "de": "Möhren", "es": "Zanahoria", "en": "Carrot",
@@ -148,6 +150,10 @@ CROPS: list[dict] = [
      "sow": [3, 4, 5, 8, 9, 10], "transplant": [], "harvest": [4, 5, 6, 9, 10, 11],
      "days": 30, "frost_sensitive": False,
      "note_de": "Sehr schnell; Herbst/Frühjahr, im Hochsommer scharf und holzig."},
+    {"key": "winter_radish", "category": "vegetable", "emoji": "⚪", "de": "Rettich", "es": "Rábano", "en": "Radish (daikon)",
+     "sow": [2, 3, 4, 8], "transplant": [], "harvest": [4, 5, 6, 7, 10, 11],
+     "days": 60, "frost_sensitive": False,
+     "note_de": "Raphanus sativus (großer Rettich/Daikon); Direktsaat, am besten Spätsommer/Herbst – Frühjahrssaat schießt bei Hitze und langen Tagen."},
     {"key": "parsley", "category": "vegetable", "emoji": "🍃", "de": "Petersilie", "es": "Perejil", "en": "Parsley",
      "sow": [2, 3, 4, 8, 9, 10], "transplant": [], "harvest": [5, 6, 7, 11, 12],
      "days": 80, "frost_sensitive": False,
@@ -186,6 +192,7 @@ def calendar(hemisphere: str = "south") -> list[dict]:
             "sow": _shift(c["sow"], by),
             "transplant": _shift(c["transplant"], by),
             "harvest": _shift(c["harvest"], by),
+            "days_from": "transplant" if c["transplant"] else "sow",
         })
     return out
 

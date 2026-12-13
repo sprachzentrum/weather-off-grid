@@ -166,6 +166,9 @@
   table.pcal td.cell{border-radius:5px}
   table.pcal td.cnow{box-shadow:inset 0 0 0 2px var(--good)}
   .pcal-cell{display:block;height:16px;border-radius:4px}
+  .pcal-stack{display:flex;flex-direction:column;gap:2px;height:16px}
+  .pcal-stack .pcal-cell{flex:1;height:auto;border-radius:3px}
+  .pcal-days{display:block;font-weight:400;font-size:.72rem;color:var(--dim)}
   .pcal-s{background:var(--good)} .pcal-p{background:#4895ef} .pcal-h{background:#f4a261}
   .pcal-leg{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:.82rem;color:var(--dim);align-items:center}
   .pcal-leg span.k{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
@@ -406,7 +409,8 @@ const I18N = {
     chill_hours:"Kältestunden",gdd:"Wärmesumme (GDD)",base:"Basis",frost_warning:"❄️ Frostgefahr heute Nacht: {temp}°",
     planting_title:"Pflanzkalender Gemüse",planting_sow:"Aussaat",planting_plant:"Pflanzen/Setzen",planting_harvest:"Ernte",
     planting_sow_now:"Diesen Monat säen/pflanzen:",planting_nothing:"Diesen Monat nichts Neues aussäen.",planting_frost_hint:"frostempfindlich – erst nach den letzten Frösten",
-    sort_by:"Sortieren:",sort_cat:"Kategorie",sort_sow:"Aussaatmonat",
+    sort_by:"Sortieren:",sort_cat:"Kategorie",sort_sow:"Aussaatmonat",sort_days:"Kulturdauer",
+    planting_wk:"{n} Wo.",planting_mo:"{n} Mon.",planting_days_sow:"erntereif ca. {d} nach der Aussaat",planting_days_plant:"erntereif ca. {d} nach dem Auspflanzen",planting_days_leg:"⏱ = Kulturdauer bis zur Ernte (Richtwert)",
     planting_source:"Termine angelehnt an „La Huerta en tu Hogar“ (Gobierno de Córdoba) & INTA; übrige Kulturen eigene Richtwerte.",
     planting_cat_veg:"Gemüse",planting_cat_tree:"Aufforstung (heimische Bäume)",planting_tree_hint:"Bäume = jährlicher Aufgaben-Zyklus (kein Lebenslauf eines Baums): „Aussaat“ = Anzucht/Vorziehen · „Pflanzen“ = Auspflanzen · „Ernte“ = Samen von ausgewachsenen Bäumen sammeln",
     season_title:"Gartensaison-Analyse",season_intro:"Monatsmittel & Frostnächte aus euren Stationsdaten:",season_meanmin:"Ø Tiefsttemperatur pro Monat",
@@ -443,7 +447,8 @@ const I18N = {
     chill_hours:"Chill hours",gdd:"Growing degree days",base:"base",frost_warning:"❄️ Frost risk tonight: {temp}°",
     planting_title:"Vegetable planting calendar",planting_sow:"Sow",planting_plant:"Plant out",planting_harvest:"Harvest",
     planting_sow_now:"Sow/plant this month:",planting_nothing:"Nothing new to sow this month.",planting_frost_hint:"frost-sensitive – only after the last frost",
-    sort_by:"Sort:",sort_cat:"Category",sort_sow:"Sowing month",
+    sort_by:"Sort:",sort_cat:"Category",sort_sow:"Sowing month",sort_days:"Time to harvest",
+    planting_wk:"{n} wk",planting_mo:"{n} mo",planting_days_sow:"ready approx. {d} after sowing",planting_days_plant:"ready approx. {d} after planting out",planting_days_leg:"⏱ = time to harvest (guideline)",
     planting_source:"Windows based on “La Huerta en tu Hogar” (Gobierno de Córdoba) & INTA; other crops are our own guideline values.",
     planting_cat_veg:"Vegetables",planting_cat_tree:"Reforestation (native trees)",planting_tree_hint:"Trees = yearly task cycle (not one tree's lifecycle): “Sow” = raise in nursery · “Plant out” = plant out · “Harvest” = collect seed from mature trees",
     season_title:"Garden-season analysis",season_intro:"Monthly means & frost nights from your station data:",season_meanmin:"Avg. minimum temperature per month",
@@ -480,7 +485,8 @@ const I18N = {
     chill_hours:"Horas de frío",gdd:"Grados-día (GDD)",base:"base",frost_warning:"❄️ Riesgo de helada esta noche: {temp}°",
     planting_title:"Calendario de siembra",planting_sow:"Siembra",planting_plant:"Plantar",planting_harvest:"Cosecha",
     planting_sow_now:"Sembrar/plantar este mes:",planting_nothing:"Nada nuevo para sembrar este mes.",planting_frost_hint:"sensible a heladas – solo tras las últimas heladas",
-    sort_by:"Ordenar:",sort_cat:"Categoría",sort_sow:"Mes de siembra",
+    sort_by:"Ordenar:",sort_cat:"Categoría",sort_sow:"Mes de siembra",sort_days:"Tiempo a cosecha",
+    planting_wk:"{n} sem.",planting_mo:"{n} meses",planting_days_sow:"cosecha aprox. {d} después de la siembra",planting_days_plant:"cosecha aprox. {d} después del trasplante",planting_days_leg:"⏱ = tiempo hasta la cosecha (orientativo)",
     planting_source:"Fechas basadas en “La Huerta en tu Hogar” (Gobierno de Córdoba) e INTA; otros cultivos son valores propios orientativos.",
     planting_cat_veg:"Hortalizas",planting_cat_tree:"Reforestación (árboles nativos)",planting_tree_hint:"Árboles = ciclo anual de tareas (no la vida de un árbol): “Siembra” = almácigo · “Plantar” = trasplante · “Cosecha” = recolectar semillas de árboles maduros",
     season_title:"Análisis de temporada",season_intro:"Promedios mensuales y noches de helada de tu estación:",season_meanmin:"Temperatura mínima media por mes",
@@ -918,9 +924,12 @@ function renderPlanting(pl){
   const catLabel = {vegetable:t("planting_cat_veg"), tree:t("planting_cat_tree")};
   const byCat = plantingSort === "category";
   let list = pl.crops.slice();
-  if(!byCat){
+  if(plantingSort === "sow"){
     const firstSow = c => c.sow.length ? Math.min(...c.sow) : 13;
     list.sort((a,b)=> (firstSow(a)-firstSow(b)) || nm(a).localeCompare(nm(b)));
+  } else if(plantingSort === "days"){
+    const d = c => c.days == null ? 9999 : c.days;
+    list.sort((a,b)=> (d(a)-d(b)) || nm(a).localeCompare(nm(b)));
   }
   let lastCat = null, rows = "", hasTree = pl.crops.some(c=>c.category==="tree");
   for(const c of list){
@@ -930,21 +939,34 @@ function renderPlanting(pl){
     }
     let cells = "";
     for(let mo=1; mo<=12; mo++){
-      const cls = c.sow.includes(mo) ? "pcal-s" : c.transplant.includes(mo) ? "pcal-p" : c.harvest.includes(mo) ? "pcal-h" : "";
-      cells += `<td class="cell ${mo===cm?"cnow":""}">${cls?`<span class="pcal-cell ${cls}"></span>`:""}</td>`;
+      const ph = [];
+      if(c.sow.includes(mo)) ph.push("pcal-s");
+      if(c.transplant.includes(mo)) ph.push("pcal-p");
+      if(c.harvest.includes(mo)) ph.push("pcal-h");
+      const inner = ph.length === 1 ? `<span class="pcal-cell ${ph[0]}"></span>`
+        : ph.length > 1 ? `<span class="pcal-stack">${ph.map(k=>`<span class="pcal-cell ${k}"></span>`).join("")}</span>` : "";
+      cells += `<td class="cell ${mo===cm?"cnow":""}">${inner}</td>`;
     }
     const fr = c.frost_sensitive ? ` <span title="${t("planting_frost_hint")}">❄️</span>` : "";
-    rows += `<tr><td class="crop" title="${c.note_de||""}">${c.emoji} ${nm(c)}${fr}</td>${cells}</tr>`;
+    let dur = "";
+    if(c.days){
+      const w = Math.round(c.days/7);
+      const d = w <= 16 ? t("planting_wk",{n:w}) : t("planting_mo",{n:Math.round(c.days/30.4)});
+      const tip = t(c.days_from==="transplant" ? "planting_days_plant" : "planting_days_sow", {d});
+      dur = `<span class="pcal-days" title="${tip}">⏱ ${d}</span>`;
+    }
+    rows += `<tr><td class="crop" title="${c.note_de||""}">${c.emoji} ${nm(c)}${fr}${dur}</td>${cells}</tr>`;
   }
   const sortBtn = (key,label) => `<button type="button" class="pcal-sortb${plantingSort===key?" on":""}" data-sort="${key}">${label}</button>`;
   el.innerHTML = `<div class="pcal-now">${nowTxt}</div>
-    <div class="pcal-sort">${t("sort_by")} ${sortBtn("category",t("sort_cat"))} ${sortBtn("sow",t("sort_sow"))}</div>
+    <div class="pcal-sort">${t("sort_by")} ${sortBtn("category",t("sort_cat"))} ${sortBtn("sow",t("sort_sow"))} ${sortBtn("days",t("sort_days"))}</div>
     <div class="pcal-scroll"><table class="pcal">
       <thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="pcal-leg">
       <span><span class="k pcal-s"></span>${t("planting_sow")}</span>
       <span><span class="k pcal-p"></span>${t("planting_plant")}</span>
       <span><span class="k pcal-h"></span>${t("planting_harvest")}</span>
+      <span>${t("planting_days_leg")}</span>
       ${hasTree?`<span class="fire-sub">${t("planting_tree_hint")}</span>`:""}
     </div>
     <div class="seas-note">${t("planting_source")}</div>`;

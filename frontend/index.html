@@ -175,6 +175,11 @@
   .pcal-stack{display:flex;flex-direction:column;gap:2px;height:16px}
   .pcal-stack .pcal-cell{flex:1;height:auto;border-radius:3px}
   .pcal-days{display:block;font-weight:400;font-size:.72rem;color:var(--dim)}
+  .pcal-todo{display:block;font-weight:600;font-size:.74rem;color:var(--good)}
+  .pcal-want select{background:transparent;color:var(--text);border:1px solid #2b2b50;border-radius:7px;padding:3px 8px;font-size:.8rem}
+  .pcal-want select option{background:#14142a}
+  table.pcal th.mwant{background:rgba(67,170,139,.18);border-radius:4px}
+  table.pcal td.cwant{background:rgba(67,170,139,.07)}
   .pcal-s{background:var(--good)} .pcal-p{background:#4895ef} .pcal-h{background:#f4a261}
   .pcal-leg{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:.82rem;color:var(--dim);align-items:center}
   .pcal-leg span.k{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
@@ -415,7 +420,7 @@ const I18N = {
     chill_hours:"Kältestunden",gdd:"Wärmesumme (GDD)",base:"Basis",frost_warning:"❄️ Frostgefahr heute Nacht: {temp}°",
     planting_title:"Pflanzkalender Gemüse",planting_sow:"Aussaat",planting_plant:"Pflanzen/Setzen",planting_harvest:"Ernte",
     planting_sow_now:"Diesen Monat säen/pflanzen:",planting_nothing:"Diesen Monat nichts Neues aussäen.",planting_frost_hint:"frostempfindlich – erst nach den letzten Frösten",
-    sort_by:"Sortieren:",sort_cat:"Kategorie",sort_sow:"Aussaatmonat",sort_days:"Kulturdauer",
+    sort_by:"Sortieren:",sort_cat:"Kategorie",sort_sow:"Aussaatmonat",sort_days:"Kulturdauer",sort_next:"Nächster Schritt",want_label:"Ernte gewünscht:",want_any:"jederzeit",want_winter:"Winter",want_spring:"Frühling",want_summer:"Sommer",want_autumn:"Herbst",want_none:"Keine Kultur im Kalender wird in diesen Monaten geerntet.",todo_sow:"säen {m}",todo_plant:"auspflanzen {m}",todo_hint:"So ist die Pflanze im gewünschten Zeitraum erntereif (Richtwert aus der Kulturdauer).",
     planting_wk:"{n} Wo.",planting_mo:"{n} Mon.",planting_days_sow:"erntereif ca. {d} nach der Aussaat",planting_days_plant:"erntereif ca. {d} nach dem Auspflanzen",planting_days_leg:"⏱ = Kulturdauer bis zur Ernte (Richtwert)",
     planting_source:"Termine angelehnt an „La Huerta en tu Hogar“ (Gobierno de Córdoba) & INTA; übrige Kulturen eigene Richtwerte.",
     planting_cat_veg:"Gemüse",planting_cat_tree:"Aufforstung (heimische Bäume)",planting_tree_hint:"Bäume = jährlicher Aufgaben-Zyklus (kein Lebenslauf eines Baums): „Aussaat“ = Anzucht/Vorziehen · „Pflanzen“ = Auspflanzen · „Ernte“ = Samen von ausgewachsenen Bäumen sammeln",
@@ -453,7 +458,7 @@ const I18N = {
     chill_hours:"Chill hours",gdd:"Growing degree days",base:"base",frost_warning:"❄️ Frost risk tonight: {temp}°",
     planting_title:"Vegetable planting calendar",planting_sow:"Sow",planting_plant:"Plant out",planting_harvest:"Harvest",
     planting_sow_now:"Sow/plant this month:",planting_nothing:"Nothing new to sow this month.",planting_frost_hint:"frost-sensitive – only after the last frost",
-    sort_by:"Sort:",sort_cat:"Category",sort_sow:"Sowing month",sort_days:"Time to harvest",
+    sort_by:"Sort:",sort_cat:"Category",sort_sow:"Sowing month",sort_days:"Time to harvest",sort_next:"Next step",want_label:"Harvest wanted:",want_any:"any time",want_winter:"Winter",want_spring:"Spring",want_summer:"Summer",want_autumn:"Autumn",want_none:"No crop in the calendar is harvested in these months.",todo_sow:"sow {m}",todo_plant:"plant out {m}",todo_hint:"Ready to harvest in the chosen period (estimate from the time to harvest).",
     planting_wk:"{n} wk",planting_mo:"{n} mo",planting_days_sow:"ready approx. {d} after sowing",planting_days_plant:"ready approx. {d} after planting out",planting_days_leg:"⏱ = time to harvest (guideline)",
     planting_source:"Windows based on “La Huerta en tu Hogar” (Gobierno de Córdoba) & INTA; other crops are our own guideline values.",
     planting_cat_veg:"Vegetables",planting_cat_tree:"Reforestation (native trees)",planting_tree_hint:"Trees = yearly task cycle (not one tree's lifecycle): “Sow” = raise in nursery · “Plant out” = plant out · “Harvest” = collect seed from mature trees",
@@ -491,7 +496,7 @@ const I18N = {
     chill_hours:"Horas de frío",gdd:"Grados-día (GDD)",base:"base",frost_warning:"❄️ Riesgo de helada esta noche: {temp}°",
     planting_title:"Calendario de siembra",planting_sow:"Siembra",planting_plant:"Plantar",planting_harvest:"Cosecha",
     planting_sow_now:"Sembrar/plantar este mes:",planting_nothing:"Nada nuevo para sembrar este mes.",planting_frost_hint:"sensible a heladas – solo tras las últimas heladas",
-    sort_by:"Ordenar:",sort_cat:"Categoría",sort_sow:"Mes de siembra",sort_days:"Tiempo a cosecha",
+    sort_by:"Ordenar:",sort_cat:"Categoría",sort_sow:"Mes de siembra",sort_days:"Tiempo a cosecha",sort_next:"Próximo paso",want_label:"Cosecha deseada:",want_any:"cualquier mes",want_winter:"Invierno",want_spring:"Primavera",want_summer:"Verano",want_autumn:"Otoño",want_none:"Ningún cultivo del calendario se cosecha en esos meses.",todo_sow:"sembrar {m}",todo_plant:"trasplantar {m}",todo_hint:"Así está listo para cosechar en el período elegido (estimado según el tiempo a cosecha).",
     planting_wk:"{n} sem.",planting_mo:"{n} meses",planting_days_sow:"cosecha aprox. {d} después de la siembra",planting_days_plant:"cosecha aprox. {d} después del trasplante",planting_days_leg:"⏱ = tiempo hasta la cosecha (orientativo)",
     planting_source:"Fechas basadas en “La Huerta en tu Hogar” (Gobierno de Córdoba) e INTA; otros cultivos son valores propios orientativos.",
     planting_cat_veg:"Hortalizas",planting_cat_tree:"Reforestación (árboles nativos)",planting_tree_hint:"Árboles = ciclo anual de tareas (no la vida de un árbol): “Siembra” = almácigo · “Plantar” = trasplante · “Cosecha” = recolectar semillas de árboles maduros",
@@ -913,8 +918,60 @@ function updateFrostBanner(fr){
   }
 }
 
-let _planting = null, plantingSort = "category";
+let _planting = null, plantingSort = "category", plantingWant = "";
 function setPlantingSort(s){ plantingSort = s; renderPlanting(); }
+function setPlantingWant(w){ plantingWant = w; if(w && plantingSort !== "days") plantingSort = "next"; if(!w && plantingSort === "next") plantingSort = "category"; renderPlanting(); }
+// Seasons by month numbers; the planting calendar is already shifted for the
+// northern hemisphere, so the season names shift with it.
+function plantingSeasons(hemi){
+  const south = {winter:[6,7,8,9], spring:[10,11], summer:[12,1,2], autumn:[3,4,5]};
+  if(hemi !== "north") return south;
+  const sh = m => ((m+5)%12)+1, out = {};
+  for(const [k,v] of Object.entries(south)) out[k] = v.map(sh);
+  return {winter:out.summer, spring:out.autumn, summer:out.winter, autumn:out.spring};
+}
+function plantingWantMonths(hemi){
+  if(!plantingWant) return null;
+  if(/^m\d+$/.test(plantingWant)) return [Number(plantingWant.slice(1))];
+  return plantingSeasons(hemi)[plantingWant] || null;
+}
+// Months in which to sow (or plant out) so the crop is ready in `want`:
+// action month + time to harvest (rounded to months, +1 month of harvest window).
+function plantingTodo(c, want){
+  const byPlant = c.days_from === "transplant" && c.transplant.length;
+  const base = byPlant ? c.transplant : c.sow;
+  const target = c.harvest.filter(m => want.includes(m));
+  if(!c.days || !target.length) return null;
+  const off = Math.round(c.days/30.4), add = (m,k) => ((m-1+k)%12)+1;
+  let months = base.filter(m => target.includes(add(m,off)) || target.includes(add(m,off+1)));
+  if(!months.length){
+    // Crops that stand in the bed for months (leek, Brussels sprouts): follow
+    // the harvest window from when the crop is ready until it ends.
+    const reaches = start => { for(let k=0, m=start; k<12 && c.harvest.includes(m); k++, m=add(m,1)) if(target.includes(m)) return true; return false; };
+    months = base.filter(m => reaches(add(m,off)));
+  }
+  if(!months.length) return null;
+  if(!byPlant) return {sow: months, plant: []};
+  // Raised seedlings: sow one to two months before planting out.
+  const sow = c.sow.filter(m => months.includes(add(m,1)) || months.includes(add(m,2)));
+  return {sow, plant: months};
+}
+// Month list as ranges, e.g. [3,4,5,9] -> "Mär–Mai, Sep" (wraps over the new year).
+function fmtMonthList(ms, names){
+  const set = new Set(ms); if(!set.size) return "";
+  if(set.size === 12) return `${names[0]}–${names[11]}`;
+  let start = 1; while(set.has(start) && set.has(((start+10)%12)+1)) start = start%12+1;
+  const parts = []; let run = [];
+  for(let i=0;i<12;i++){
+    const m = ((start-1+i)%12)+1;
+    if(set.has(m)) run.push(m);
+    if((!set.has(m) || i===11) && run.length){
+      parts.push(run.length > 2 ? `${names[run[0]-1]}–${names[run[run.length-1]-1]}` : run.map(x=>names[x-1]).join(", "));
+      run = [];
+    }
+  }
+  return parts.join(", ");
+}
 function renderPlanting(pl){
   _planting = pl || _planting;
   pl = _planting;
@@ -926,11 +983,21 @@ function renderPlanting(pl){
   const nowTxt = nowCrops.length
     ? `${t("planting_sow_now")} <b>${nowCrops.map(c=>`${c.emoji} ${nm(c)}`).join(", ")}</b>`
     : t("planting_nothing");
-  const head = `<th class="crop"></th>` + months.map((m,i)=>`<th class="${i+1===cm?"mnow":""}">${m}</th>`).join("");
+  const want = plantingWantMonths(pl.hemisphere);
+  const head = `<th class="crop"></th>` + months.map((m,i)=>`<th class="${[i+1===cm?"mnow":"", want&&want.includes(i+1)?"mwant":""].join(" ").trim()}">${m}</th>`).join("");
   const catLabel = {vegetable:t("planting_cat_veg"), tree:t("planting_cat_tree")};
-  const byCat = plantingSort === "category";
+  const byCat = plantingSort === "category" || (plantingSort === "next" && !want);
   let list = pl.crops.slice();
-  if(plantingSort === "sow"){
+  const todo = new Map();
+  if(want){
+    list = list.filter(c => c.harvest.some(m => want.includes(m)));
+    for(const c of list) todo.set(c.key, plantingTodo(c, want));
+  }
+  // Months until a step is due, counted from the current month (0 = now).
+  const untilNext = c => { const t2 = todo.get(c.key); return t2 ? Math.min(...[...t2.sow, ...t2.plant].map(m => (m - cm + 12) % 12)) : 99; };
+  if(plantingSort === "next" && want){
+    list.sort((a,b)=> (untilNext(a)-untilNext(b)) || nm(a).localeCompare(nm(b)));
+  } else if(plantingSort === "sow"){
     const firstSow = c => c.sow.length ? Math.min(...c.sow) : 13;
     list.sort((a,b)=> (firstSow(a)-firstSow(b)) || nm(a).localeCompare(nm(b)));
   } else if(plantingSort === "days"){
@@ -951,7 +1018,7 @@ function renderPlanting(pl){
       if(c.harvest.includes(mo)) ph.push("pcal-h");
       const inner = ph.length === 1 ? `<span class="pcal-cell ${ph[0]}"></span>`
         : ph.length > 1 ? `<span class="pcal-stack">${ph.map(k=>`<span class="pcal-cell ${k}"></span>`).join("")}</span>` : "";
-      cells += `<td class="cell ${mo===cm?"cnow":""}">${inner}</td>`;
+      cells += `<td class="cell ${mo===cm?"cnow":""}${want&&want.includes(mo)?" cwant":""}">${inner}</td>`;
     }
     const fr = c.frost_sensitive ? ` <span title="${t("planting_frost_hint")}">❄️</span>` : "";
     let dur = "";
@@ -961,11 +1028,23 @@ function renderPlanting(pl){
       const tip = t(c.days_from==="transplant" ? "planting_days_plant" : "planting_days_sow", {d});
       dur = `<span class="pcal-days" title="${tip}">⏱ ${d}</span>`;
     }
-    rows += `<tr><td class="crop" title="${c.note_de||""}">${c.emoji} ${nm(c)}${fr}${dur}</td>${cells}</tr>`;
+    const td = todo.get(c.key);
+    const todoTxt = td ? [
+        td.sow.length ? `<span class="pcal-todo" title="${t("todo_hint")}">🌱 ${t("todo_sow",{m:fmtMonthList(td.sow, months)})}</span>` : "",
+        td.plant.length ? `<span class="pcal-todo" title="${t("todo_hint")}">🪴 ${t("todo_plant",{m:fmtMonthList(td.plant, months)})}</span>` : "",
+      ].join("") : "";
+    rows += `<tr><td class="crop" title="${c.note_de||""}">${c.emoji} ${nm(c)}${fr}${dur}${todoTxt}</td>${cells}</tr>`;
   }
+  const seasons = plantingSeasons(pl.hemisphere);
+  const opt = (v,label) => `<option value="${v}"${plantingWant===v?" selected":""}>${label}</option>`;
+  const wantOpts = opt("",t("want_any"))
+    + ["winter","spring","summer","autumn"].map(k => opt(k, `${t("want_"+k)} (${fmtMonthList(seasons[k], months)})`)).join("")
+    + months.map((m,i) => opt("m"+(i+1), m)).join("");
   const sortBtn = (key,label) => `<button type="button" class="pcal-sortb${plantingSort===key?" on":""}" data-sort="${key}">${label}</button>`;
   el.innerHTML = `<div class="pcal-now">${nowTxt}</div>
-    <div class="pcal-sort">${t("sort_by")} ${sortBtn("category",t("sort_cat"))} ${sortBtn("sow",t("sort_sow"))} ${sortBtn("days",t("sort_days"))}</div>
+    <div class="pcal-sort pcal-want">${t("want_label")} <select id="pcal-want">${wantOpts}</select></div>
+    <div class="pcal-sort">${t("sort_by")} ${want?sortBtn("next",t("sort_next")):""} ${sortBtn("category",t("sort_cat"))} ${sortBtn("sow",t("sort_sow"))} ${sortBtn("days",t("sort_days"))}</div>
+    ${want && !list.length ? `<div class="skeleton">${t("want_none")}</div>` : ""}
     <div class="pcal-scroll"><table class="pcal">
       <thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="pcal-leg">
@@ -977,6 +1056,7 @@ function renderPlanting(pl){
     </div>
     <div class="seas-note">${t("planting_source")}</div>`;
   el.querySelectorAll(".pcal-sortb").forEach(b=>b.addEventListener("click",()=>setPlantingSort(b.dataset.sort)));
+  const ws = el.querySelector("#pcal-want"); if(ws) ws.addEventListener("change",()=>setPlantingWant(ws.value));
 }
 
 function renderSeason(se){

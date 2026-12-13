@@ -36,6 +36,7 @@ from forecast import barometric
 from forecast import fire_danger
 from forecast import frost
 from forecast import planting
+from forecast import rain_summary
 
 log = logging.getLogger("api")
 router = APIRouter(prefix="/api")
@@ -945,6 +946,31 @@ async def season_endpoint(site: str | None = Query(None),
     hemisphere = planting.hemisphere_for(s.get("latitude"))
     stats = frost.season_stats(s["site_id"], days=days, hemisphere=hemisphere)
     return {"site_id": s["site_id"], "hemisphere": hemisphere, "stats": stats}
+
+
+# ── /api/rain-summary ──────────────────────────────────────────────────────
+_RAIN_TTL = 900  # seconds; the totals change slowly, the query spans years
+_rain_cache: dict[str, tuple[float, dict]] = {}
+
+
+@router.get("/rain-summary")
+async def rain_summary_endpoint(site: str | None = Query(None)):
+    """
+    Measured rain: today, 7 days, month and year to date, 12 months, yearly
+    totals and long-term means from the station's live feed and imported history.
+    """
+    s = _resolve_site(site)
+    sid = s["site_id"]
+    today = datetime.now(db.site_tz(sid)[1]).date()
+    key = f"{sid}:{today.isoformat()}"
+    hit = _rain_cache.get(key)
+    if hit and time.monotonic() - hit[0] < _RAIN_TTL:
+        return hit[1]
+    daily = await asyncio.to_thread(rain_summary.load_daily, sid, today)
+    result = {"site_id": sid, **rain_summary.summarize(daily, today)}
+    _rain_cache.clear()
+    _rain_cache[key] = (time.monotonic(), result)
+    return result
 
 
 # ── /api/alerts ────────────────────────────────────────────────────────────

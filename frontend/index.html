@@ -222,6 +222,15 @@
   .og-card .head .e{font-size:1.3rem}
   .og-row{display:flex;justify-content:space-between;align-items:center;gap:10px;
     padding:7px 0;border-bottom:1px solid var(--line);font-size:.84rem}
+  .og-sub{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:10px 0 2px}
+  .og-sub:first-of-type{margin-top:0}
+  .og-row .cmp{display:block;font-weight:400;font-size:.72rem;color:var(--dim);text-align:right;white-space:normal}
+  .og-row .v.wrap{white-space:normal;text-align:right;min-width:0}
+  .og-row .d{flex-shrink:0}
+  .rain-months{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;align-items:end;height:46px;margin-top:8px}
+  .rain-months i{display:block;background:var(--blue);opacity:.45;border-radius:2px 2px 0 0;min-height:2px}
+  .rain-months i.now{opacity:1}
+  .rain-mlabels{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;font-size:.6rem;color:var(--dim);text-align:center}
   .og-row:last-child{border-bottom:none}.og-row .d{color:var(--dim)}.og-row .v{font-weight:600;white-space:nowrap}
   .bar{height:6px;border-radius:3px;background:var(--card-2);overflow:hidden;flex:1;min-width:50px}
   .bar i{display:block;height:100%;border-radius:3px}
@@ -402,7 +411,7 @@ const I18N = {
     solar:"Solar",uv:"UV-Index",rain:"Regen",rain_today:"Heute",rate:"Rate",
     solar_yield:"Solarertrag (PSH)",wind_potential:"Wind-Potenzial",rain_hydro:"Regen / Hydro",energy_balance:"Energiebilanz",
     psh_hours:"Sonnenstunden",est_yield:"geschätzt",prod_window:"Produktionsfenster",
-    wind_hours:"Std > {n} km/h",cumulative_rain:"7-Tage-Summe",autonomy:"Autonomie",hours:"Std",days:"Tage",
+    wind_hours:"Std > {n} km/h",cumulative_rain:"7-Tage-Summe",rain_measured:"Gemessen",rain_forecast:"Vorhersage",rain_today:"Heute",rain_7d:"Letzte 7 Tage",rain_month:"{m} bisher",rain_ytd:"Seit 1. Januar",rain_12m:"Letzte 12 Monate",rain_avg:"Ø {v} mm",rain_avg_month:"Ø bis heute {v} mm<br>Ø ganzer Monat {w} mm",rain_gaps_note:"Zeitraum mit Messlücken, Summe eher zu niedrig",rain_avg_year:"Ø Jahr {v} mm ({n} Jahre)",rain_gaps:"{n} Tage ohne Messwert",rain_years:"Jahressummen",rain_month_means:"Monatsmittel",rain_next7:"Nächste 7 Tage",autonomy:"Autonomie",hours:"Std",days:"Tage",
     night_use:"Ø Nachtverbrauch",daily_balance:"Ø Tagesbilanz",no_pv:"ohne PV",
     hit_rate:"Treffer Regen",temp_dev:"Ø Temp-Abweichung",wind_corr:"Wind-Korrektur",days_data:"Tage Daten",
     learning:"Lernphase",mc_learning:"Sammelt Daten … {n}/{m} Tage bis zur Aktivierung",
@@ -440,7 +449,7 @@ const I18N = {
     solar:"Solar",uv:"UV index",rain:"Rain",rain_today:"Today",rate:"Rate",
     solar_yield:"Solar yield (PSH)",wind_potential:"Wind potential",rain_hydro:"Rain / Hydro",energy_balance:"Energy balance",
     psh_hours:"Peak sun hours",est_yield:"estimated",prod_window:"Production window",
-    wind_hours:"hrs > {n} km/h",cumulative_rain:"7-day total",autonomy:"Autonomy",hours:"hrs",days:"days",
+    wind_hours:"hrs > {n} km/h",cumulative_rain:"7-day total",rain_measured:"Measured",rain_forecast:"Forecast",rain_today:"Today",rain_7d:"Last 7 days",rain_month:"{m} so far",rain_ytd:"Since 1 January",rain_12m:"Last 12 months",rain_avg:"avg {v} mm",rain_avg_month:"avg to date {v} mm<br>avg whole month {w} mm",rain_gaps_note:"period has gaps, total likely too low",rain_avg_year:"avg year {v} mm ({n} years)",rain_gaps:"{n} days without data",rain_years:"Yearly totals",rain_month_means:"Monthly means",rain_next7:"Next 7 days",autonomy:"Autonomy",hours:"hrs",days:"days",
     night_use:"Avg night use",daily_balance:"Avg daily balance",no_pv:"no PV",
     hit_rate:"Rain hit rate",temp_dev:"Avg temp deviation",wind_corr:"Wind correction",days_data:"Days of data",
     learning:"Learning",mc_learning:"Collecting data … {n}/{m} days until activation",
@@ -478,7 +487,7 @@ const I18N = {
     solar:"Solar",uv:"Índice UV",rain:"Lluvia",rain_today:"Hoy",rate:"Tasa",
     solar_yield:"Rendimiento solar (PSH)",wind_potential:"Potencial eólico",rain_hydro:"Lluvia / Hidro",energy_balance:"Balance energético",
     psh_hours:"Horas sol pico",est_yield:"estimado",prod_window:"Ventana producción",
-    wind_hours:"hrs > {n} km/h",cumulative_rain:"Total 7 días",autonomy:"Autonomía",hours:"hrs",days:"días",
+    wind_hours:"hrs > {n} km/h",cumulative_rain:"Total 7 días",rain_measured:"Medido",rain_forecast:"Pronóstico",rain_today:"Hoy",rain_7d:"Últimos 7 días",rain_month:"{m} hasta hoy",rain_ytd:"Desde el 1 de enero",rain_12m:"Últimos 12 meses",rain_avg:"prom. {v} mm",rain_avg_month:"prom. hasta hoy {v} mm<br>prom. mes completo {w} mm",rain_gaps_note:"período con días sin dato, total probablemente bajo",rain_avg_year:"prom. anual {v} mm ({n} años)",rain_gaps:"{n} días sin dato",rain_years:"Totales anuales",rain_month_means:"Promedios mensuales",rain_next7:"Próximos 7 días",autonomy:"Autonomía",hours:"hrs",days:"días",
     night_use:"Consumo nocturno",daily_balance:"Balance diario",no_pv:"sin FV",
     hit_rate:"Acierto lluvia",temp_dev:"Desv. temp media",wind_corr:"Corrección viento",days_data:"Días de datos",
     learning:"Aprendiendo",mc_learning:"Recopilando datos … {n}/{m} días hasta activar",
@@ -559,6 +568,10 @@ const t = (k, vars={}) => {
 const $ = id => document.getElementById(id);
 const fmt = (v,d=1) => (v===null||v===undefined||v==="") ? "–" : (+v).toFixed(d).replace(".",",");
 const fmt0 = v => fmt(v,0);
+const LOCALE = () => LANG==="en" ? "en-US" : LANG==="es" ? "es-AR" : "de-DE";
+// Millimetres with thousands separator (1.308 mm), one decimal below 100.
+const fmtMm = v => (v===null||v===undefined) ? "–"
+  : new Intl.NumberFormat(LOCALE(), {minimumFractionDigits: v<100?1:0, maximumFractionDigits: v<100?1:0, useGrouping: true}).format(v);
 /* HTML-escape for every user-editable value rendered via innerHTML (site
    names etc.) - a crafted name must never execute as markup/script. */
 const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1115,7 +1128,7 @@ function renderHourly(h){
   }).join("");
 }
 
-function renderOffgrid(solar, energyToday, autonomy){
+function renderOffgrid(solar, energyToday, autonomy, rainSum){
   const days = solar.days||[];
   const maxPsh = Math.max(1,...days.map(d=>d.psh));
   const solarRows = days.map(d=>`<div class="og-row">
@@ -1155,9 +1168,43 @@ function renderOffgrid(solar, energyToday, autonomy){
     <div class="card og-card"><div class="head"><span class="e">🌀</span> ${t("wind_potential")}</div>
       <div style="font-size:.74rem;color:var(--dim);margin-bottom:6px">${t("wind_hours",{n:windThr})}</div>${windRows}</div>
     <div class="card og-card"><div class="head"><span class="e">💧</span> ${t("rain_hydro")}</div>
-      <div class="og-row"><span class="d">${t("cumulative_rain")}</span><span class="v" style="color:var(--blue)">${fmt(cumRain)} mm</span></div>
+      ${rainMeasuredHtml(rainSum)}
+      <div class="og-sub">${t("rain_forecast")}</div>
+      <div class="og-row"><span class="d">${t("rain_next7")}</span><span class="v" style="color:var(--blue)">${fmt(cumRain)} mm</span></div>
       ${(window._forecastDays||[]).slice(0,7).map(d=>`<div class="og-row"><span class="d">${weekday(d.date)}</span><span class="v">${fmt(d.precip_sum)} mm</span></div>`).join("")}</div>
     ${(energyHtml||autoHtml)?`<div class="card og-card"><div class="head"><span class="e">⚡</span> ${t("energy_balance")}</div>${energyHtml}${autoHtml}</div>`:""}`;
+}
+
+function rainMeasuredHtml(r){
+  if(!r || !r.available) return "";
+  const gaps = sp => sp && sp.days_with_data < sp.days ? ` title="${t("rain_gaps",{n:sp.days-sp.days_with_data})}"` : "";
+  const row = (label, sp, cmp="") => sp && sp.mm!=null ? `<div class="og-row"${gaps(sp)}><span class="d">${label}</span>
+      <span class="v${cmp?" wrap":""}">${fmtMm(sp.mm)} mm${sp.days_with_data<sp.days?" *":""}${cmp?`<span class="cmp">${cmp}</span>`:""}</span></div>` : "";
+  // Station-local date from the backend; build it locally (not as UTC midnight).
+  const [yy,mm,dd] = (r.today_date || "").split("-").map(Number);
+  const now = yy ? new Date(yy, mm-1, dd) : new Date();
+  const monthName = new Intl.DateTimeFormat(LOCALE(), {month:"long"}).format(now);
+  const m = r.month_to_date || {}, y = r.year_to_date || {};
+  const mCmp = m.mean_same_period_mm!=null ? t("rain_avg_month",{v:fmtMm(m.mean_same_period_mm), w:fmtMm(m.mean_full_month_mm)}) : "";
+  const yCmp = y.mean_same_period_mm!=null ? t("rain_avg",{v:fmtMm(y.mean_same_period_mm)}) : "";
+  const aCmp = r.annual_mean_mm!=null ? t("rain_avg_year",{v:fmtMm(r.annual_mean_mm), n:r.annual_mean_years}) : "";
+  const anyGaps = [r.today, r.last_7d, m, y, r.last_12m].some(sp => sp && sp.days_with_data < sp.days);
+  const means = (r.month_means||[]).map(x=>x.mean_mm);
+  const top = Math.max(1, ...means.filter(v=>v!=null));
+  const cm = now.getMonth()+1, names = t("months_short");
+  const bars = means.some(v=>v!=null) ? `<div class="og-sub">${t("rain_month_means")}</div>
+    <div class="rain-months">${means.map((v,i)=>`<i class="${i+1===cm?"now":""}" style="height:${v==null?0:Math.max(4,Math.round(v/top*100))}%" title="${names[i]}: ${v==null?"–":fmtMm(v)+" mm"}"></i>`).join("")}</div>
+    <div class="rain-mlabels">${names.map(n=>`<span>${n.slice(0,1)}</span>`).join("")}</div>` : "";
+  const years = (r.years||[]).filter(x=>x.complete).map(x=>`<span class="cmp" style="font-size:.78rem;color:var(--text)">${x.year}: ${fmtMm(x.mm)} mm</span>`).join("");
+  return `<div class="og-sub">${t("rain_measured")}</div>
+    ${row(t("rain_today"), r.today)}
+    ${row(t("rain_7d"), r.last_7d)}
+    ${row(t("rain_month",{m:monthName}), m, mCmp)}
+    ${row(t("rain_ytd"), y, yCmp)}
+    ${row(t("rain_12m"), r.last_12m, aCmp)}
+    ${years?`<div class="og-row"><span class="d">${t("rain_years")}</span><span class="v wrap">${years}</span></div>`:""}
+    ${anyGaps?`<div style="font-size:.72rem;color:var(--dim);margin-top:4px">* ${t("rain_gaps_note")}</div>`:""}
+    ${bars}`;
 }
 
 function renderMicroclimate(mc){
@@ -1320,6 +1367,7 @@ async function refresh(){
     autonomy: api(siteParam(`/energy/autonomy?capacity_kwh=${cap}&pv_kwp=${pv}&pv_eff=${eff}`)),
     microclimate: api(siteParam("/microclimate")),
     alerts: api(siteParam("/alerts")),
+    rainSummary: api(siteParam("/rain-summary")),
   };
   const results = {}; let anyCached=false, anyOk=false, oldest=Date.now(), failed=0;
   const settled = await Promise.allSettled(Object.values(calls));
@@ -1361,7 +1409,7 @@ async function refresh(){
   if(results.forecast){ window._forecastDays=results.forecast.days; renderDaily(results.forecast); }
   if(results.hourly) renderHourly(results.hourly);
   if(results.history) renderCharts(results.history, results.battery, results.nights);
-  if(CFG.SHOW_OFFGRID!==false && results.solar) renderOffgrid(results.solar, results.energyToday, results.autonomy);
+  if(CFG.SHOW_OFFGRID!==false && results.solar) renderOffgrid(results.solar, results.energyToday, results.autonomy, results.rainSummary);
   if(CFG.SHOW_MICROCLIMATE!==false && results.microclimate!==null) renderMicroclimate(results.microclimate);
 
   const stamp = results.current?.updated;

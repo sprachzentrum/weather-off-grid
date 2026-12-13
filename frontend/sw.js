@@ -3,14 +3,12 @@
  *
  * Strategy:
  *   - Static assets (HTML/JS/icons/CDN): cache-first, fall back to network.
- *   - API calls (URLs containing "/api/"): network-first, fall back to the last
- *     cached response so the dashboard still shows data when offline.
+ *   - API calls: bypass the service worker; the dashboard owns offline data.
  *
  * Bump CACHE_VERSION to force clients to drop the old cache on next load.
  */
-const CACHE_VERSION = "wog-v13";
+const CACHE_VERSION = "wog-v14";
 const STATIC_CACHE = CACHE_VERSION + "-static";
-const API_CACHE = CACHE_VERSION + "-api";
 
 const PRECACHE = [
   "./",
@@ -47,17 +45,10 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // API: network-first with cache fallback.
+  // API: use the network and let the dashboard handle offline data.
   if (url.pathname.includes("/api/")) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(API_CACHE).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(() => caches.match(request))
-    );
+    // Dashboard owns its timestamped offline cache. Never disguise cached API
+    // data as a successful live response or persist authenticated settings.
     return;
   }
 

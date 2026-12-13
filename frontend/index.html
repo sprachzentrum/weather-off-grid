@@ -67,6 +67,12 @@
     min-width:44px;min-height:44px;font-size:1.1rem;cursor:pointer}
   .sun{display:flex;gap:18px;color:var(--dim);font-size:.85rem}
   .sun b{color:var(--txt);font-weight:600;display:block}
+  .freshness-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px;margin-bottom:20px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+  .freshness-bar span{flex:1;min-width:160px;font-size:.9rem;color:var(--dim)}
+  .freshness-bar button{min-height:44px;padding:8px 16px;border:1px solid var(--accent);border-radius:9px;background:transparent;color:var(--accent);font:inherit;cursor:pointer}
+  .freshness-bar button:disabled{opacity:.5;cursor:wait}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+  .analysis-note{margin-top:14px;color:var(--dim);font-size:.875rem;line-height:1.7}
 
   .banner{padding:10px 14px;border-radius:12px;margin-bottom:14px;font-size:.86rem;display:none}
   .banner.show{display:block}
@@ -653,10 +659,10 @@ function applyDisplay(){
 async function api(path){
   const url = API + path;
   try{
-    const r = await fetch(url, {cache:"no-store"});
+    const r = await fetch(url, {cache:"no-store", signal:AbortSignal.timeout(25000)});
     if(!r.ok) throw new Error("HTTP "+r.status);
     const data = await r.json();
-    localStorage.setItem("wog:"+path, JSON.stringify({t:Date.now(),data}));
+    try { localStorage.setItem("wog:"+path, JSON.stringify({t:Date.now(),data})); } catch(e) {}
     return {data, cached:false};
   }catch(e){
     const c = localStorage.getItem("wog:"+path);
@@ -1068,6 +1074,13 @@ function renderMicroclimate(mc){
     <div class="mc-card"><div class="v">×${fmt(mc.typical_wind_correction,2)}</div><div class="k">${t("wind_corr")}</div></div>
     <div class="mc-card"><div class="v">${mc.days_of_data}</div><div class="k">${t("days_data")}</div></div>
   </div>`;
+  const note = document.createElement("p");
+  note.className = "analysis-note";
+  const label = LANG === "es" ? "Base de datos" : LANG === "en" ? "Data basis" : "Datengrundlage";
+  const tempLabel = LANG === "es" ? "días de temperatura" : LANG === "en" ? "temperature days" : "Temperaturtage";
+  const rainLabel = LANG === "es" ? "días de lluvia" : LANG === "en" ? "rain measurement days" : "Tage mit Regenmessung";
+  note.textContent = `${label}: ${mc.first_date || "–"} – ${mc.last_date || "–"} · ${mc.temperature_samples ?? "–"} ${tempLabel} · ${mc.rain_samples ?? "–"} ${rainLabel}. MAE = ${LANG === "de" ? "mittlerer absoluter Fehler der regionalen Höchsttemperatur" : LANG === "es" ? "error absoluto medio de la máxima regional" : "mean absolute error of regional maximum temperature"}.`;
+  el.append(note);
 }
 
 /* ============================================================
@@ -1095,7 +1108,7 @@ function renderCharts(hist, bat, nights){
     {label:t("wind"),data:hist.wind_speed,borderColor:A,fill:false,tension:.35,pointRadius:0,spanGaps:true},
     {label:t("gust"),data:hist.wind_gust,borderColor:W,borderDash:[5,4],fill:false,tension:.35,pointRadius:0,spanGaps:true}]},options:chartOpts()});
   chart("chRain",{type:"bar",data:{labels:hl,datasets:[
-    {label:"mm",data:hist.rain_rate,backgroundColor:B,borderRadius:3}]},options:chartOpts()});
+    {label:"mm/h",data:hist.rain_rate,backgroundColor:B,borderRadius:3}]},options:chartOpts()});
   chart("chPress",{type:"line",data:{labels:hl,datasets:[
     {label:"hPa",data:hist.pressure_relative,borderColor:A,backgroundColor:"rgba(0,212,170,.1)",fill:true,tension:.3,pointRadius:0,spanGaps:true}]},options:chartOpts()});
 
@@ -1180,7 +1193,11 @@ let _firstRunBanner = false;
 function banner(msg,type,html=false){ const b=$("banner"); if(html) b.innerHTML=msg; else b.textContent=msg; b.className="banner show "+type; if(type==="warn"&&html) _firstRunBanner=true; }
 function clearBanner(){ if(_firstRunBanner) return; $("banner").className="banner"; }
 
+let refreshGeneration = 0;
 async function refresh(){
+  const generation = ++refreshGeneration;
+  const button = $("refresh-now");
+  if(button) button.disabled = true;
   const pv = SITECFG.pv_kwp ?? CFG.PV_KWP ?? 3.6;
   const eff = SITECFG.pv_efficiency ?? CFG.PV_EFFICIENCY ?? 0.75;
   const cap = SITECFG.battery_capacity_kwh ?? CFG.BATTERY_CAPACITY_KWH ?? 9.6;
@@ -1202,13 +1219,18 @@ async function refresh(){
     microclimate: api(siteParam("/microclimate")),
     alerts: api(siteParam("/alerts")),
   };
-  const results = {}; let anyCached=false, anyOk=false, oldest=Date.now();
-  // Observe all concurrent failures immediately; keep rendering partial data.
-  await Promise.all(Object.entries(calls).map(async ([key,p]) => {
-    try{ const r=await p; results[key]=r.data; anyOk=true; if(r.cached){anyCached=true; if(r.age)oldest=Math.min(oldest,r.age);} }
-    catch(e){ results[key]=null; }
-  }));
-  if(!anyOk){ renderFireDanger(null); banner(t("no_conn"),"err"); return; }
+  const results = {}; let anyCached=false, anyOk=false, oldest=Date.now(), failed=0;
+  const settled = await Promise.allSettled(Object.values(calls));
+  if(generation !== refreshGeneration) return;
+  if(button) button.disabled = false;
+  for(const [i,key] of Object.keys(calls).entries()){
+    const entry=settled[i];
+    if(entry.status === "fulfilled"){
+      const r=entry.value; results[key]=r.data; anyOk=true;
+      if(r.cached){anyCached=true; if(r.age)oldest=Math.min(oldest,r.age);}
+    }else{ results[key]=null; failed++; }
+  }
+  if(!anyOk){ renderFireDanger(null); renderStatusStrip(results); updateAlertBanner(null); banner(t("no_conn"),"err"); if($("data-status")) $("data-status").textContent=t("no_conn"); return; }
 
   if(results.current){
     const c=results.current;
@@ -1240,7 +1262,20 @@ async function refresh(){
   if(CFG.SHOW_OFFGRID!==false && results.solar) renderOffgrid(results.solar, results.energyToday, results.autonomy);
   if(CFG.SHOW_MICROCLIMATE!==false && results.microclimate!==null) renderMicroclimate(results.microclimate);
 
+  const stamp = results.current?.updated;
+  const measuredAt = Date.parse(stamp);
+  const minutes = Number.isFinite(measuredAt) ? Math.max(0, Math.floor((Date.now()-measuredAt)/60000)) : null;
+  const status = $("data-status");
+  if(status){
+    const weatherSource = results.current?.weather?.source;
+    const source = weatherSource === "openmeteo" ? t("src_model") : weatherSource ? t("src_station") : "–";
+    const age = minutes === null ? (LANG === "de" ? "Messzeit unbekannt" : LANG === "es" ? "Hora desconocida" : "Measurement time unknown") : `${minutes} min`;
+    status.textContent = `${source} · ${age}${minutes !== null && minutes > 2 * REFRESH / 60 ? (LANG === "de" ? " · veraltet" : LANG === "es" ? " · datos antiguos" : " · stale") : ""}`;
+    status.style.color = anyCached || minutes === null || minutes > 2 * REFRESH / 60 ? "var(--warn)" : "var(--txt)";
+    status.title = stamp || "";
+  }
   if(anyCached && !_firstRunBanner){ const mins=Math.round((Date.now()-oldest)/60000); banner(`📴 ${t("offline")} ${isFinite(mins)?mins+" min":""}`,"warn"); }
+  else if(failed) banner(LANG === "de" ? `${failed} Datenquellen nicht erreichbar. Angezeigte Werte können veraltet sein.` : LANG === "es" ? `${failed} fuentes no disponibles. Los valores pueden ser antiguos.` : `${failed} data sources unavailable. Displayed values may be stale.`, "warn");
   else clearBanner();
 }
 
@@ -1272,6 +1307,15 @@ async function init(){
       pv_kwp:CFG.PV_KWP, pv_efficiency:CFG.PV_EFFICIENCY, battery_capacity_kwh:CFG.BATTERY_CAPACITY_KWH }];
   }
   $("app").classList.remove("hidden");
+  const strip=document.createElement("div");
+  strip.className="freshness-bar";
+  const status=document.createElement("span"); status.id="data-status"; status.role="status";
+  status.textContent=t("loading");
+  const refreshButton=document.createElement("button"); refreshButton.id="refresh-now"; refreshButton.type="button";
+  refreshButton.textContent=LANG === "de" ? "Aktualisieren" : LANG === "es" ? "Actualizar" : "Refresh";
+  refreshButton.addEventListener("click",refresh);
+  strip.append(status,refreshButton);
+  $("app").prepend(strip);
   switchSite();
   window.addEventListener("hashchange", switchSite);
   if(_timer) clearInterval(_timer);

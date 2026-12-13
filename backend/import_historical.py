@@ -26,6 +26,7 @@ import logging
 import os
 import re
 import sys
+from itertools import chain
 from datetime import date, datetime, timezone
 from typing import Any
 
@@ -58,7 +59,11 @@ def inch_to_mm(v): return v * 25.4
 # Map fuzzy header text -> (field name, kind for unit handling).
 # kind: "temp" | "speed" | "pressure" | "rain" | "plain"
 COLUMN_MAP = [
+    (r"outdoor.*temp.*low", "temperature_outdoor_min", "temp"),
+    (r"outdoor.*temp.*high", "temperature_outdoor_max", "temp"),
     (r"outdoor\s*temp", "temperature_outdoor", "temp"),
+    (r"indoor.*temp.*low", "temperature_indoor_min", "temp"),
+    (r"indoor.*temp.*high", "temperature_indoor_max", "temp"),
     (r"indoor\s*temp", "temperature_indoor", "temp"),
     (r"feels?\s*like", "temperature_feels_like", "temp"),
     (r"dew\s*point", "dewpoint", "temp"),
@@ -67,11 +72,15 @@ COLUMN_MAP = [
     (r"(gust|wind\s*gust)", "wind_gust", "speed"),
     (r"wind\s*direction", "wind_direction", "plain"),
     (r"wind(\s*speed)?\b", "wind_speed", "speed"),
-    (r"(rel(ative)?\s*press)", "pressure_relative", "pressure"),
-    (r"(abs(olute)?\s*press)", "pressure_absolute", "pressure"),
+    (r"(rel(ative)?\s*press|press(?:ure)?\s*rel(?:ative)?)", "pressure_relative", "pressure"),
+    (r"(abs(olute)?\s*press|press(?:ure)?\s*abs(?:olute)?)", "pressure_absolute", "pressure"),
     (r"rain\s*rate", "rain_rate", "rain"),
+    # Running yearly counter: day totals are derived from its differences
+    # (historical_backfill.py), because the export's "Daily" column repeats
+    # rain that fell around the day boundary on two consecutive rows.
+    (r"rain.*yearly", "rain_yearly", "rain"),
     (r"(daily\s*rain|rain.*daily|^rain\b)", "rain_daily", "rain"),
-    (r"solar\s*rad", "solar_radiation", "plain"),
+    (r"solar\s*rad|solar(?:\s+and\s+uvi)?\s+solar", "solar_radiation", "plain"),
     (r"\buvi?\b", "uv_index", "plain"),
 ]
 
@@ -170,6 +179,39 @@ def _build_header_index(headers: list[str]) -> dict[int, tuple[str, str, str]]:
     return index
 
 
+def _combine_grouped_headers(top: list, sub: list) -> list[str]:
+    """Flatten Ecowitt's two-row XLSX/CSV header into descriptive columns.
+
+    The first row contains merged groups (Outdoor, Rainfall, Wind, ...), while
+    the second contains metrics and units. openpyxl exposes merged followers as
+    None, so the latest non-empty group must be carried to the right.
+    """
+    width = max(len(top), len(sub))
+    out: list[str] = []
+    group = ""
+    for i in range(width):
+        top_value = top[i] if i < len(top) else None
+        sub_value = sub[i] if i < len(sub) else None
+        if top_value not in (None, ""):
+            group = str(top_value).strip()
+        detail = str(sub_value).strip() if sub_value not in (None, "") else ""
+        if detail and group and detail.lower() != group.lower():
+            out.append(f"{group} {detail}")
+        else:
+            out.append(detail or group)
+    return out
+
+
+def _select_headers(top: list, possible_sub: list | None) -> tuple[list, bool]:
+    """Choose a one-row header or a better-recognised combined two-row header."""
+    if possible_sub is None:
+        return top, False
+    combined = _combine_grouped_headers(top, possible_sub)
+    if len(_build_header_index(combined)) > len(_build_header_index(top)):
+        return combined, True
+    return top, False
+
+
 def _parse_table(headers: list, row_iter) -> list[dict]:
     """
     Shared parser for both CSV and XLSX: given a header list and an iterable of
@@ -222,20 +264,32 @@ def rows_from_ecowitt(path: str) -> list[dict]:
             ws = wb.active
             it = ws.iter_rows(values_only=True)
             try:
-                headers = list(next(it))
+                top = list(next(it))
             except StopIteration:
                 return []
-            return _parse_table(headers, (list(r) for r in it))
+            try:
+                second = list(next(it))
+            except StopIteration:
+                return []
+            headers, consumed = _select_headers(top, second)
+            rows = it if consumed else chain([second], it)
+            return _parse_table(headers, (list(r) for r in rows))
         finally:
             wb.close()
 
     with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.reader(fh)
         try:
-            headers = next(reader)
+            top = next(reader)
         except StopIteration:
             return []
-        return _parse_table(headers, reader)
+        try:
+            second = next(reader)
+        except StopIteration:
+            return []
+        headers, consumed = _select_headers(top, second)
+        rows = reader if consumed else chain([second], reader)
+        return _parse_table(headers, rows)
 
 
 # Backward-compatible alias (CSV + XLSX both supported now).

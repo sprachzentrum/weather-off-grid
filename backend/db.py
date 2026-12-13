@@ -8,14 +8,10 @@ this module so connection handling lives in one place.
 from __future__ import annotations
 
 import logging
-import re
-from datetime import datetime, timezone, tzinfo
+import json
+from datetime import datetime, timezone
 from typing import Any, Iterable
-
-try:
-    from zoneinfo import ZoneInfo
-except ImportError:  # pragma: no cover
-    ZoneInfo = None
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from influxdb_client import InfluxDBClient, Point, BucketRetentionRules
 from influxdb_client.client.write_api import SYNCHRONOUS
@@ -126,44 +122,68 @@ def query(flux: str) -> list:
     return get_client().query_api().query(flux, org=config.INFLUXDB_ORG)
 
 
-# ── local-time day boundaries for Flux aggregations ─────────────────────────
-_TZ_NAME_RE = re.compile(r"^[A-Za-z0-9_+\-/]{1,64}$")
+def flux_string(value: Any) -> str:
+    """Return a safely quoted Flux string literal."""
+    return json.dumps(str(value), ensure_ascii=True)
 
 
-def _safe_tz_name(tz_name: str | None) -> str:
-    """Validated IANA timezone name, falling back to UTC. The strict pattern
-    also guarantees the name is safe to interpolate into a Flux query."""
-    if tz_name and _TZ_NAME_RE.match(tz_name):
-        return tz_name
-    if tz_name:
-        log.warning("invalid timezone %r - falling back to UTC", tz_name)
-    return "UTC"
+def site_location_option(site_id: str | None) -> str:
+    """Flux prelude that makes calendar windows use the site's local timezone."""
+    name = config.TIMEZONE or "UTC"
+    try:
+        site = settings_store.get_site(site_id)
+        if site and site.get("timezone"):
+            name = str(site["timezone"])
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError, TypeError, OSError):
+        log.warning("invalid timezone %r for site %r; using UTC", name, site_id)
+        name = "UTC"
+    return f'import "timezone"\noption location = timezone.location(name: {flux_string(name)})'
 
 
-def flux_location(tz_name: str | None) -> str:
-    """Flux prelude that makes aggregateWindow(every: 1d) use *local* calendar
-    days instead of UTC days (a UTC window starts at 21:00 local in Argentina,
-    assigning evening readings to the wrong day)."""
-    return (
-        'import "timezone"\n'
-        f'option location = timezone.location(name: "{_safe_tz_name(tz_name)}")\n'
-    )
+def local_day(timestamp: datetime, site_id: str | None) -> str:
+    site = settings_store.get_site(site_id) or {}
+    try:
+        tz = ZoneInfo(site.get("timezone") or config.TIMEZONE)
+    except (ZoneInfoNotFoundError, ValueError, TypeError, OSError):
+        tz = timezone.utc
+    return timestamp.astimezone(tz).date().isoformat()
 
 
-def tzinfo_for(tz_name: str | None) -> tzinfo:
-    """tzinfo for a validated timezone name (UTC when unknown/unavailable)."""
-    if ZoneInfo is not None:
-        try:
-            return ZoneInfo(_safe_tz_name(tz_name))
-        except Exception:  # noqa: BLE001 - missing tzdata entry
-            pass
-    return timezone.utc
+def tzinfo_for(tz_name):
+    try:
+        return ZoneInfo(tz_name or "UTC")
+    except (ZoneInfoNotFoundError, ValueError, TypeError, OSError):
+        return timezone.utc
 
 
-def site_tz(site_id: str | None) -> tuple[str, tzinfo]:
-    """(validated tz name, tzinfo) for a site - shared by the daily readers."""
-    name = _safe_tz_name(settings_store.site_timezone_name(site_id))
-    return name, tzinfo_for(name)
+def site_tz(site_id):
+    site = settings_store.get_site(site_id) or {}
+    tz = tzinfo_for(site.get("timezone") or config.TIMEZONE)
+    return getattr(tz, "key", "UTC"), tz
+
+
+def flux_location(tz_name):
+    tz = tzinfo_for(tz_name)
+    return f'import "timezone"\noption location = timezone.location(name: {flux_string(getattr(tz, "key", "UTC"))})\n'
+
+
+def series_raw(bucket, measurement, fields, site_id=None, days=30):
+    field_filter = " or ".join(f'r._field == {flux_string(f)}' for f in fields)
+    flux = f'''from(bucket: {flux_string(bucket)})
+      |> range(start: -{days}d)
+      |> filter(fn: (r) => r._measurement == {flux_string(measurement)}){_site_filter(site_id)}
+      |> filter(fn: (r) => {field_filter})
+      |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
+      |> sort(columns: ["_time"])
+    '''
+    result = {"time": [], **{f: [] for f in fields}}
+    for table in query(flux):
+        for record in table.records:
+            result["time"].append(record.get_time().isoformat())
+            for field in fields:
+                result[field].append(record.values.get(field))
+    return result
 
 
 def _site_filter(site_id: str | None) -> str:
@@ -181,8 +201,8 @@ def _site_filter(site_id: str | None) -> str:
     except Exception:  # noqa: BLE001
         is_default = False
     if is_default:
-        return f'\n      |> filter(fn: (r) => r.site_id == "{site_id}" or not exists r.site_id)'
-    return f'\n      |> filter(fn: (r) => r.site_id == "{site_id}")'
+        return f'\n      |> filter(fn: (r) => r.site_id == {flux_string(site_id)} or not exists r.site_id)'
+    return f'\n      |> filter(fn: (r) => r.site_id == {flux_string(site_id)})'
 
 
 def latest_fields(
@@ -200,10 +220,15 @@ def latest_fields(
       |> last()
     '''
     out: dict[str, Any] = {}
+    field_times = {}
     for table in query(flux):
         for record in table.records:
-            out[record.get_field()] = record.get_value()
-            out.setdefault("_time", record.get_time())
+            field, ts = record.get_field(), record.get_time()
+            if field not in field_times or ts > field_times[field]:
+                out[field] = record.get_value()
+                field_times[field] = ts
+            if "_time" not in out or ts > out["_time"]:
+                out["_time"] = ts
     return out
 
 
@@ -227,40 +252,6 @@ def series(
       |> filter(fn: (r) => r._measurement == "{measurement}"){_site_filter(site_id)}
       |> filter(fn: (r) => {field_filter})
       |> aggregateWindow(every: {every}, fn: mean, createEmpty: false)
-      |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
-      |> sort(columns: ["_time"])
-    '''
-    result: dict[str, list] = {"time": []}
-    for f in fields:
-        result[f] = []
-    for table in query(flux):
-        for record in table.records:
-            result["time"].append(record.get_time().isoformat())
-            values = record.values
-            for f in fields:
-                result[f].append(values.get(f))
-    return result
-
-
-def series_raw(
-    bucket: str,
-    measurement: str,
-    fields: list[str],
-    site_id: str | None = None,
-    days: int = 30,
-) -> dict[str, list]:
-    """
-    Unaggregated time series: every stored point with its original timestamp,
-    pivoted to {"time": [...], field: [...], ...}. Use this for sparse event
-    data (e.g. one point per night) where aggregateWindow would both average
-    same-window points and snap timestamps to window boundaries.
-    """
-    field_filter = " or ".join(f'r._field == "{f}"' for f in fields)
-    flux = f'''
-    from(bucket: "{bucket}")
-      |> range(start: -{days}d)
-      |> filter(fn: (r) => r._measurement == "{measurement}"){_site_filter(site_id)}
-      |> filter(fn: (r) => {field_filter})
       |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
       |> sort(columns: ["_time"])
     '''

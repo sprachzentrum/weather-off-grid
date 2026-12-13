@@ -222,6 +222,19 @@
   .charts{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
   .chart-card h3{font-size:.86rem;font-weight:600;margin-bottom:10px;color:var(--dim)}
   .chart-wrap{position:relative;height:200px}
+  .chart-dots{display:none}
+  /* Phones: one chart per screen width, swipe sideways; dots show the position. */
+  @media (max-width:700px){
+    .charts{display:flex;grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;
+      gap:12px;margin:0 -16px;padding:0 16px 4px;scroll-padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .charts::-webkit-scrollbar{display:none}
+    .charts > .chart-card{flex:0 0 calc(100% - 28px);min-width:0;scroll-snap-align:center;scroll-snap-stop:always}
+    .charts .chart-wrap{height:230px}
+    .chart-dots{display:flex;justify-content:center;gap:6px;margin-top:10px}
+    .chart-dots button{width:22px;height:22px;border:0;padding:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
+    .chart-dots button::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim);opacity:.45;transition:all .15s}
+    .chart-dots button.on::before{width:18px;border-radius:4px;background:var(--accent);opacity:1}
+  }
 
   /* offgrid */
   .og-grid{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
@@ -262,7 +275,7 @@
   #setup pre{background:var(--bg);padding:14px;border-radius:10px;overflow-x:auto;font-size:.8rem;margin:12px 0}
 
   @media (max-width:480px){.cur-grid{grid-template-columns:repeat(2,1fr)}.hero{grid-column:span 2}}
-  @media (max-width:360px){.charts{grid-template-columns:minmax(0,1fr)}.chart-card{min-width:0}.chart-wrap canvas{max-width:100%}}
+  @media (max-width:360px){.chart-card{min-width:0}.chart-wrap canvas{max-width:100%}}
 </style>
 </head>
 <body>
@@ -371,6 +384,7 @@
       <div class="card chart-card" id="cc-pv"><h3 data-i18n="ch_pv">PV-Leistung (W)</h3><div class="chart-wrap"><canvas id="chPv"></canvas></div></div>
       <div class="card chart-card" id="cc-night"><h3 data-i18n="ch_night">Nachtverbrauch (kWh)</h3><div class="chart-wrap"><canvas id="chNight"></canvas></div></div>
     </div>
+    <div class="chart-dots" id="chart-dots" role="tablist"></div>
   </section>
 
   <!-- 7. Off-grid -->
@@ -1288,6 +1302,26 @@ function renderCharts(hist, bat, nights){
   } else {
     $("cc-night").classList.add("hidden");
   }
+  updateChartDots();
+}
+
+// Position dots for the swipeable chart row on phones (hidden on wider screens).
+function updateChartDots(){
+  const row = document.querySelector("#sec-charts .charts"), dots = $("chart-dots");
+  if(!row || !dots) return;
+  const cards = [...row.querySelectorAll(":scope > .chart-card")].filter(c => !c.classList.contains("hidden"));
+  dots.innerHTML = cards.map((c,i)=>`<button type="button" role="tab" aria-label="${c.querySelector("h3")?.textContent||i+1}"></button>`).join("");
+  const buttons = [...dots.children];
+  buttons.forEach((b,i)=>b.addEventListener("click",()=>cards[i].scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"})));
+  const mark = () => {
+    const mid = row.scrollLeft + row.clientWidth/2;
+    let best = 0, dist = Infinity;
+    cards.forEach((c,i)=>{ const d = Math.abs(c.offsetLeft - row.offsetLeft + c.offsetWidth/2 - mid); if(d < dist){ dist = d; best = i; } });
+    buttons.forEach((b,i)=>{ b.classList.toggle("on", i===best); b.setAttribute("aria-selected", String(i===best)); });
+  };
+  if(!row._dotsBound){ row.addEventListener("scroll", ()=>requestAnimationFrame(()=>row._mark && row._mark()), {passive:true}); row._dotsBound = true; }
+  row._mark = mark;
+  mark();
 }
 
 /* ============================================================

@@ -158,22 +158,28 @@ def gather(site: dict, period: str) -> dict:
 
     has_energy = bool(pv_mean or load_mean or soc_mean)
 
-    # Fire-danger per day: project the dry-day counter across the span.
+    # Fire-danger per day: drought factor from KBDI + the last rain event as of
+    # each day (station history, gaps filled from Open-Meteo).
     fire_series: dict[str, dict] = {}
-    dry = 0
-    # seed the counter from history just before the window
-    dry = fire_danger.days_since_rain(sid, span[0]) if span else 0
-    for d in span:
-        if rain.get(d, 0.0) > fire_danger.SIGNIFICANT_RAIN_MM:
-            dry = 0
-        df = fire_danger.drought_factor(dry)
-        t = tmax.get(d)
-        h = hum_min.get(d)
-        v = wind_max.get(d)
-        if t is not None and h is not None and v is not None:
-            ffdi = fire_danger.compute_ffdi(t, h, v, df)
-            fire_series[d] = {"ffdi": ffdi, **fire_danger.categorise(ffdi)}
-        dry += 1
+    if span:
+        from datetime import date as _date
+        drought = fire_danger.site_drought(site, _date.fromisoformat(span[-1]))
+        all_days, merged = drought["days"], drought["daily"]
+        k = fire_danger.kbdi_series(all_days, merged, fire_danger.annual_rain_mm(site))
+        for d in span:
+            if d not in merged:
+                continue
+            upto = all_days[:all_days.index(d) + 1]
+            since, event = fire_danger.last_rain_event(upto, merged)
+            soak, _ = fire_danger.last_rain_event(upto, merged, fire_danger.SOAKING_RAIN_MM - 1e-9)
+            prev = all_days[all_days.index(d) - 1] if all_days.index(d) > 0 else None
+            df = fire_danger.drought_factor(k.get(prev, 0.0) if prev else 0.0, since, event, soak)
+            t = tmax.get(d)
+            h = hum_min.get(d)
+            v = wind_max.get(d)
+            if t is not None and h is not None and v is not None:
+                ffdi = fire_danger.compute_ffdi(t, h, v, df)
+                fire_series[d] = {"ffdi": ffdi, **fire_danger.categorise(ffdi)}
 
     # Weather summary.
     weather_summary = {

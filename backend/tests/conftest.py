@@ -59,3 +59,11 @@ def make_site(site_id: str = "el-durazno", **overrides) -> dict:
         else:
             site[key] = value
     return site
+
+
+@pytest.fixture(autouse=True)
+def _no_openmeteo_archive(monkeypatch):
+    """Tests never call the Open-Meteo archive over the network."""
+    from forecast import fire_danger
+    fire_danger._archive_cache.clear()
+    monkeypatch.setattr(fire_danger, "openmeteo_archive_daily", lambda *a, **k: {})

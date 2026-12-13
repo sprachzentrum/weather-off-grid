@@ -377,7 +377,7 @@
    i18n
    ============================================================ */
 const I18N = {
-  de:{risk_now:"Jetzt",risk_peak:"Höchster Wert ab jetzt",no_data:"Keine Daten",risk_partial:"lückenhaft",risk_note:"vereinfachter Wetterindex, keine amtliche Warnstufe",risk_official:"Zum amtlichen Index Córdoba",src_station:"Wetterstation",src_model:"Modell Open-Meteo",no_timestamp:"Messzeit unbekannt",pv_model:"Mit PV (Modell)",forecast_horizon:"Prognose reicht {n} Tage",usable_reserve:"Bis {n} % Reserve",load_meter:"Ø gemessene Last",energy_balance:"Ø aus PV & Akku geschätzt",night_extrapolated:"Ø aus Nachtlast geschätzt",regional_rain:"Regionale Regentreffer",rain_count:"{n} Tage mit Regenmessung",risk_dry:"Tage seit Regen > 2 mm",
+  de:{risk_now:"Jetzt",risk_peak:"Höchster Wert ab jetzt",no_data:"Keine Daten",risk_partial:"lückenhaft",risk_note:"vereinfachter Wetterindex, keine amtliche Warnstufe",risk_official:"Zum amtlichen Index Córdoba",src_station:"Wetterstation",src_model:"Modell Open-Meteo",no_timestamp:"Messzeit unbekannt",pv_model:"Mit PV (Modell)",forecast_horizon:"Prognose reicht {n} Tage",usable_reserve:"Bis {n} % Reserve",load_meter:"Ø gemessene Last",energy_balance:"Ø aus PV & Akku geschätzt",night_extrapolated:"Ø aus Nachtlast geschätzt",regional_rain:"Regionale Regentreffer",rain_count:"{n} Tage mit Regenmessung",risk_dry:"Tage seit Regen > 2 mm",risk_dry_soak:"Tage seit Regen ≥ 10 mm",
     loading:"Lade …",sunrise:"Aufgang",sunset:"Untergang",updated:"Stand",battery:"Batterie",energy:"Energie",
     current_weather:"Aktuelles Wetter",forecast_7d:"7-Tage-Vorhersage",next_24h:"Nächste 24 Stunden",
     charts:"Verlauf & Prognose",ch_temp:"Temperatur (°C)",ch_wind:"Wind & Böen (km/h)",ch_rain:"Niederschlag (mm)",
@@ -414,7 +414,7 @@ const I18N = {
     season_nodata:"Noch zu wenig Stationshistorie für eine Auswertung.",season_note:"Je mehr Winter aufgezeichnet sind, desto belastbarer die Aussage.",
     theme_auto:"Design: automatisch",theme_light:"Design: hell",theme_dark:"Design: dunkel",stale:"Daten veraltet",
     months_short:["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"]},
-  en:{risk_now:"Now",risk_peak:"Peak from now",no_data:"No data",risk_partial:"partial",risk_note:"simplified weather index, not an official alert",risk_official:"Official Córdoba index",src_station:"Weather station",src_model:"Open-Meteo model",no_timestamp:"Unknown observation time",pv_model:"With PV (model)",forecast_horizon:"Forecast covers {n} days",usable_reserve:"Until {n}% reserve",load_meter:"Mean metered load",energy_balance:"Mean estimate from PV & battery",night_extrapolated:"Mean estimate from overnight load",regional_rain:"Regional rain accuracy",rain_count:"{n} days with rain observations",risk_dry:"days since rain > 2 mm",
+  en:{risk_now:"Now",risk_peak:"Peak from now",no_data:"No data",risk_partial:"partial",risk_note:"simplified weather index, not an official alert",risk_official:"Official Córdoba index",src_station:"Weather station",src_model:"Open-Meteo model",no_timestamp:"Unknown observation time",pv_model:"With PV (model)",forecast_horizon:"Forecast covers {n} days",usable_reserve:"Until {n}% reserve",load_meter:"Mean metered load",energy_balance:"Mean estimate from PV & battery",night_extrapolated:"Mean estimate from overnight load",regional_rain:"Regional rain accuracy",rain_count:"{n} days with rain observations",risk_dry:"days since rain > 2 mm",risk_dry_soak:"days since rain ≥ 10 mm",
     loading:"Loading …",sunrise:"Sunrise",sunset:"Sunset",updated:"Updated",battery:"Battery",energy:"Energy",
     current_weather:"Current weather",forecast_7d:"7-day forecast",next_24h:"Next 24 hours",
     charts:"History & forecast",ch_temp:"Temperature (°C)",ch_wind:"Wind & gusts (km/h)",ch_rain:"Precipitation (mm)",
@@ -451,7 +451,7 @@ const I18N = {
     season_nodata:"Not enough station history yet for an analysis.",season_note:"The more winters recorded, the more reliable the verdict.",
     theme_auto:"Theme: auto",theme_light:"Theme: light",theme_dark:"Theme: dark",stale:"data stale",
     months_short:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]},
-  es:{risk_now:"Ahora",risk_peak:"Máximo desde ahora",no_data:"Sin datos",risk_partial:"datos parciales",risk_note:"índice meteorológico simplificado, no es una alerta oficial",risk_official:"Índice oficial de Córdoba",src_station:"Estación meteorológica",src_model:"Modelo Open-Meteo",no_timestamp:"Hora de medición desconocida",pv_model:"Con solar (modelo)",forecast_horizon:"Pronóstico de {n} días",usable_reserve:"Hasta la reserva del {n} %",load_meter:"Consumo medio medido",energy_balance:"Estimación media con solar y batería",night_extrapolated:"Estimación media a partir del consumo nocturno",regional_rain:"Acierto de lluvia regional",rain_count:"{n} días con datos de lluvia",risk_dry:"días desde la última lluvia > 2 mm",
+  es:{risk_now:"Ahora",risk_peak:"Máximo desde ahora",no_data:"Sin datos",risk_partial:"datos parciales",risk_note:"índice meteorológico simplificado, no es una alerta oficial",risk_official:"Índice oficial de Córdoba",src_station:"Estación meteorológica",src_model:"Modelo Open-Meteo",no_timestamp:"Hora de medición desconocida",pv_model:"Con solar (modelo)",forecast_horizon:"Pronóstico de {n} días",usable_reserve:"Hasta la reserva del {n} %",load_meter:"Consumo medio medido",energy_balance:"Estimación media con solar y batería",night_extrapolated:"Estimación media a partir del consumo nocturno",regional_rain:"Acierto de lluvia regional",rain_count:"{n} días con datos de lluvia",risk_dry:"días desde la última lluvia > 2 mm",risk_dry_soak:"días desde la última lluvia ≥ 10 mm",
     loading:"Cargando …",sunrise:"Amanecer",sunset:"Atardecer",updated:"Actualizado",battery:"Batería",energy:"Energía",
     current_weather:"Tiempo actual",forecast_7d:"Pronóstico 7 días",next_24h:"Próximas 24 horas",
     charts:"Historial y pronóstico",ch_temp:"Temperatura (°C)",ch_wind:"Viento y ráfagas (km/h)",ch_rain:"Precipitación (mm)",
@@ -828,7 +828,7 @@ function renderFireDanger(fd){
   const el = $("firedanger");
   const cat = fd && fd.ffdi != null ? FIRE_CAT[fd.category] : null;
   const c = fd?.components || {};
-  const sub = cat ? `${t(fd.source === "openmeteo" ? "src_model" : "src_station")} · ${fd.drought_days} ${t("risk_dry")} · ${fmt0(c.humidity)}% · ${fmt0(c.wind_speed)} km/h` : t("fire_nodata");
+  const sub = cat ? `${t(fd.source === "openmeteo" ? "src_model" : "src_station")} · ${(fd.days_since_soaking===undefined?fd.drought_days:fd.days_since_soaking)??"> 90"} ${t(fd.days_since_soaking===undefined?"risk_dry":"risk_dry_soak")} · ${fmt0(c.humidity)}% · ${fmt0(c.wind_speed)} km/h` : t("fire_nodata");
   const forecast = (fd?.forecast || []).map(d => {
     const fc = FIRE_CAT[d.category];
     const label = fc ? fc[LANG] || fc.de : t("no_data");

@@ -157,6 +157,31 @@ def _daily_field(site_id: str | None, field: str, days: int) -> dict[str, float]
     return out
 
 
+def history_daily(site_id: str | None, days: int) -> dict[str, dict]:
+    """Imported station day summaries (`station_daily_v2`) -> {date: {rain, tmax}}.
+
+    These are the station's own measurements from before the live feed began
+    (Ecowitt export, keyed by the `target_date` tag). Only rain and Tmax are used.
+    """
+    flux = f'''
+    from(bucket: "{config.BUCKET_WEATHER}")
+      |> range(start: -{days + 2}d)
+      |> filter(fn: (r) => r._measurement == "station_daily_v2"{_site_line(site_id)})
+      |> filter(fn: (r) => r._field == "rain" or r._field == "tmax")
+    '''
+    out: dict[str, dict] = {}
+    try:
+        for table in db.query(flux):
+            for rec in table.records:
+                day = rec.values.get("target_date")
+                v = rec.get_value()
+                if day and v is not None:
+                    out.setdefault(day, {})[rec.get_field()] = float(v)
+    except Exception as exc:  # noqa: BLE001
+        log.debug("history query failed: %s", exc)
+    return out
+
+
 def daily_rain(site_id: str | None, days: int = RAIN_LOOKBACK_DAYS) -> dict[str, float]:
     """
     Per-day rain total (mm) -> {date_iso: mm}. `rain_daily` is a cumulative
@@ -418,7 +443,8 @@ def drought_state(daily: dict[str, dict], days: list[str], annual_rain_mm: float
 def site_drought(site: dict, today, forecast_raw: dict | None = None,
                  live_rain: float | None = None) -> dict:
     """
-    Drought state for a site from station history, gaps filled from Open-Meteo.
+    Drought state for a site from station data: the live feed first, then the
+    imported day summaries (`station_daily_v2`), remaining gaps from Open-Meteo.
 
     `forecast_raw` (optional) is the site's Open-Meteo forecast with past days;
     it covers the last week, which the archive API publishes with a delay.
@@ -432,6 +458,16 @@ def site_drought(site: dict, today, forecast_raw: dict | None = None,
     rain = daily_rain(sid, KBDI_LOOKBACK_DAYS + 1)
     tmax = _daily_field(sid, "temperature_outdoor", KBDI_LOOKBACK_DAYS + 1)
     station = {iso: {"rain": rain.get(iso), "tmax": tmax.get(iso)} for iso in span}
+    history_days = 0
+    if any(v["rain"] is None or v["tmax"] is None for v in station.values()):
+        history = history_daily(sid, KBDI_LOOKBACK_DAYS + 1)
+        for iso, values in station.items():
+            h = history.get(iso) or {}
+            if values["rain"] is None and h.get("rain") is not None:
+                values["rain"] = h["rain"]
+                history_days += 1
+            if values["tmax"] is None and h.get("tmax") is not None:
+                values["tmax"] = h["tmax"]
     if live_rain is not None:
         today_iso = span[-1]
         prev = station[today_iso].get("rain")
@@ -450,6 +486,8 @@ def site_drought(site: dict, today, forecast_raw: dict | None = None,
             for iso, v in archive.items():
                 fallback.setdefault(iso, v)
     merged, counts = merge_daily(station, fallback, span)
+    # Of the station rain days, how many came from the imported history.
+    counts["history"] = history_days
     recent = span[-21:]
     recent_gaps = sum(1 for iso in recent if merged[iso]["rain"] is None)
     state = drought_state(merged, span, annual_rain_mm(site), recent_gaps)

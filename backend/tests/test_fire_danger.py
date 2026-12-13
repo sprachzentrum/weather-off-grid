@@ -197,6 +197,44 @@ def test_site_drought_fills_gap_from_openmeteo(monkeypatch):
     assert state["df"] is not None
 
 
+def test_site_drought_uses_imported_history_before_openmeteo(monkeypatch):
+    """Days before the live feed come from station_daily_v2, not the model."""
+    today = date(2026, 9, 1)
+    live_start = today - timedelta(days=60)
+    live, history = {}, {}
+    for back in range(366):
+        d = today - timedelta(days=back)
+        if d >= live_start:
+            live[d.isoformat()] = 0.0
+        else:
+            history[d.isoformat()] = {"rain": 0.0, "tmax": 25.0}
+    soaked = (live_start - timedelta(days=5)).isoformat()
+    history[soaked]["rain"] = 40.0
+    monkeypatch.setattr(fire_danger, "daily_rain", lambda sid, days=90: dict(live))
+    monkeypatch.setattr(fire_danger, "_daily_field", lambda sid, field, days: {k: 28.0 for k in live})
+    monkeypatch.setattr(fire_danger, "history_daily", lambda sid, days: history)
+    monkeypatch.setattr(fire_danger, "openmeteo_archive_daily",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("not needed")))
+    state = fire_danger.site_drought({"site_id": "x", "latitude": -32, "longitude": -64}, today)
+    assert state["sources"]["history"] == len(history)
+    assert state["sources"]["openmeteo"] == 0
+    assert state["days_since_rain"] == 65 and state["event_mm"] == 40.0
+    assert state["df"] is not None
+
+
+def test_live_station_value_wins_over_history(monkeypatch):
+    today = date(2026, 9, 1)
+    days = [(today - timedelta(days=b)).isoformat() for b in range(366)]
+    monkeypatch.setattr(fire_danger, "daily_rain",
+                        lambda sid, days_=90, **k: {d: 0.0 for d in days[1:]})
+    monkeypatch.setattr(fire_danger, "_daily_field", lambda sid, field, n: {d: 28.0 for d in days})
+    monkeypatch.setattr(fire_danger, "history_daily",
+                        lambda sid, n: {d: {"rain": 99.0, "tmax": 10.0} for d in days})
+    state = fire_danger.site_drought({"site_id": "x"}, today)
+    assert state["sources"]["history"] == 1            # only the day the live feed lacks
+    assert state["daily"][days[5]] == {"rain": 0.0, "tmax": 28.0}
+
+
 def test_site_drought_unknown_when_recent_rain_missing(monkeypatch):
     monkeypatch.setattr(fire_danger, "daily_rain", lambda sid, days=90: {})
     monkeypatch.setattr(fire_danger, "_daily_field", lambda sid, field, days: {})

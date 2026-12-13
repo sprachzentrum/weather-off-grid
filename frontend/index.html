@@ -50,6 +50,13 @@
     padding:3px 8px;border-radius:999px;background:var(--card-2);color:var(--dim)}
   h2 .pill.live{background:rgba(0,212,170,.16);color:var(--accent)}
   section{margin-bottom:26px}
+  section.collapsible > h2{cursor:pointer;user-select:none;border-radius:8px}
+  section.collapsible > h2:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  section.collapsible > h2::after{content:"▾";margin-left:auto;padding:0 6px;color:var(--dim);font-size:1.25rem;line-height:1;transition:transform .15s}
+  section.collapsed > h2::after{transform:rotate(-90deg)}
+  section.collapsed > :not(h2){display:none}
+  section.collapsed{margin-bottom:14px}
+  section.collapsed > h2{margin-bottom:0;opacity:.8}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
   .grid{display:grid;gap:12px}
 
@@ -318,7 +325,7 @@
   </section>
 
   <!-- 3. Current weather -->
-  <section>
+  <section id="sec-current">
     <h2 data-i18n="current_weather">Aktuelles Wetter <span class="pill" id="cur-src">…</span></h2>
     <div class="grid cur-grid" id="current"><div class="skeleton" data-i18n="loading">Lade …</div></div>
   </section>
@@ -341,19 +348,19 @@
   </section>
 
   <!-- 4. Next 24 hours (more urgent than the week) -->
-  <section>
+  <section id="sec-hourly">
     <h2 data-i18n="next_24h">Nächste 24 Stunden</h2>
     <div class="scroll" id="hourly"><div class="skeleton" data-i18n="loading">Lade …</div></div>
   </section>
 
   <!-- 5. 7-day forecast -->
-  <section>
+  <section id="sec-daily">
     <h2 data-i18n="forecast_7d">7-Tage-Vorhersage <span class="pill" id="mc-pill"></span></h2>
     <div class="scroll" id="daily"><div class="skeleton" data-i18n="loading">Lade …</div></div>
   </section>
 
   <!-- 6. Charts -->
-  <section>
+  <section id="sec-charts">
     <h2 data-i18n="charts">Verlauf &amp; Prognose</h2>
     <div class="grid charts">
       <div class="card chart-card"><h3 data-i18n="ch_temp">Temperatur (°C)</h3><div class="chart-wrap"><canvas id="chTemp"></canvas></div></div>
@@ -429,7 +436,7 @@ const I18N = {
     chill_hours:"Kältestunden",gdd:"Wärmesumme (GDD)",base:"Basis",frost_warning:"❄️ Frostgefahr heute Nacht: {temp}°",
     planting_title:"Pflanzkalender Gemüse",planting_sow:"Aussaat",planting_plant:"Pflanzen/Setzen",planting_harvest:"Ernte",
     planting_sow_now:"Diesen Monat säen/pflanzen:",planting_nothing:"Diesen Monat nichts Neues aussäen.",planting_frost_hint:"frostempfindlich – erst nach den letzten Frösten",
-    sort_by:"Sortieren:",sort_cat:"Kategorie",sort_sow:"Aussaatmonat",sort_days:"Kulturdauer",sort_next:"Nächster Schritt",want_label:"Ernte gewünscht:",want_any:"jederzeit",want_winter:"Winter",want_spring:"Frühling",want_summer:"Sommer",want_autumn:"Herbst",want_none:"Keine Kultur im Kalender wird in diesen Monaten geerntet.",todo_sow:"säen {m}",todo_plant:"auspflanzen {m}",todo_hint:"So ist die Pflanze im gewünschten Zeitraum erntereif (Richtwert aus der Kulturdauer).",
+    sec_toggle:"Abschnitt auf-/zuklappen",sort_by:"Sortieren:",sort_cat:"Kategorie",sort_sow:"Aussaatmonat",sort_days:"Kulturdauer",sort_next:"Nächster Schritt",want_label:"Ernte gewünscht:",want_any:"jederzeit",want_winter:"Winter",want_spring:"Frühling",want_summer:"Sommer",want_autumn:"Herbst",want_none:"Keine Kultur im Kalender wird in diesen Monaten geerntet.",todo_sow:"säen {m}",todo_plant:"auspflanzen {m}",todo_hint:"So ist die Pflanze im gewünschten Zeitraum erntereif (Richtwert aus der Kulturdauer).",
     planting_wk:"{n} Wo.",planting_mo:"{n} Mon.",planting_days_sow:"erntereif ca. {d} nach der Aussaat",planting_days_plant:"erntereif ca. {d} nach dem Auspflanzen",planting_days_leg:"⏱ = Kulturdauer bis zur Ernte (Richtwert)",
     planting_source:"Termine angelehnt an „La Huerta en tu Hogar“ (Gobierno de Córdoba) & INTA; übrige Kulturen eigene Richtwerte.",
     planting_cat_veg:"Gemüse",planting_cat_tree:"Aufforstung (heimische Bäume)",planting_tree_hint:"Bäume = jährlicher Aufgaben-Zyklus (kein Lebenslauf eines Baums): „Aussaat“ = Anzucht/Vorziehen · „Pflanzen“ = Auspflanzen · „Ernte“ = Samen von ausgewachsenen Bäumen sammeln",
@@ -467,7 +474,7 @@ const I18N = {
     chill_hours:"Chill hours",gdd:"Growing degree days",base:"base",frost_warning:"❄️ Frost risk tonight: {temp}°",
     planting_title:"Vegetable planting calendar",planting_sow:"Sow",planting_plant:"Plant out",planting_harvest:"Harvest",
     planting_sow_now:"Sow/plant this month:",planting_nothing:"Nothing new to sow this month.",planting_frost_hint:"frost-sensitive – only after the last frost",
-    sort_by:"Sort:",sort_cat:"Category",sort_sow:"Sowing month",sort_days:"Time to harvest",sort_next:"Next step",want_label:"Harvest wanted:",want_any:"any time",want_winter:"Winter",want_spring:"Spring",want_summer:"Summer",want_autumn:"Autumn",want_none:"No crop in the calendar is harvested in these months.",todo_sow:"sow {m}",todo_plant:"plant out {m}",todo_hint:"Ready to harvest in the chosen period (estimate from the time to harvest).",
+    sec_toggle:"Expand/collapse section",sort_by:"Sort:",sort_cat:"Category",sort_sow:"Sowing month",sort_days:"Time to harvest",sort_next:"Next step",want_label:"Harvest wanted:",want_any:"any time",want_winter:"Winter",want_spring:"Spring",want_summer:"Summer",want_autumn:"Autumn",want_none:"No crop in the calendar is harvested in these months.",todo_sow:"sow {m}",todo_plant:"plant out {m}",todo_hint:"Ready to harvest in the chosen period (estimate from the time to harvest).",
     planting_wk:"{n} wk",planting_mo:"{n} mo",planting_days_sow:"ready approx. {d} after sowing",planting_days_plant:"ready approx. {d} after planting out",planting_days_leg:"⏱ = time to harvest (guideline)",
     planting_source:"Windows based on “La Huerta en tu Hogar” (Gobierno de Córdoba) & INTA; other crops are our own guideline values.",
     planting_cat_veg:"Vegetables",planting_cat_tree:"Reforestation (native trees)",planting_tree_hint:"Trees = yearly task cycle (not one tree's lifecycle): “Sow” = raise in nursery · “Plant out” = plant out · “Harvest” = collect seed from mature trees",
@@ -505,7 +512,7 @@ const I18N = {
     chill_hours:"Horas de frío",gdd:"Grados-día (GDD)",base:"base",frost_warning:"❄️ Riesgo de helada esta noche: {temp}°",
     planting_title:"Calendario de siembra",planting_sow:"Siembra",planting_plant:"Plantar",planting_harvest:"Cosecha",
     planting_sow_now:"Sembrar/plantar este mes:",planting_nothing:"Nada nuevo para sembrar este mes.",planting_frost_hint:"sensible a heladas – solo tras las últimas heladas",
-    sort_by:"Ordenar:",sort_cat:"Categoría",sort_sow:"Mes de siembra",sort_days:"Tiempo a cosecha",sort_next:"Próximo paso",want_label:"Cosecha deseada:",want_any:"cualquier mes",want_winter:"Invierno",want_spring:"Primavera",want_summer:"Verano",want_autumn:"Otoño",want_none:"Ningún cultivo del calendario se cosecha en esos meses.",todo_sow:"sembrar {m}",todo_plant:"trasplantar {m}",todo_hint:"Así está listo para cosechar en el período elegido (estimado según el tiempo a cosecha).",
+    sec_toggle:"Mostrar/ocultar sección",sort_by:"Ordenar:",sort_cat:"Categoría",sort_sow:"Mes de siembra",sort_days:"Tiempo a cosecha",sort_next:"Próximo paso",want_label:"Cosecha deseada:",want_any:"cualquier mes",want_winter:"Invierno",want_spring:"Primavera",want_summer:"Verano",want_autumn:"Otoño",want_none:"Ningún cultivo del calendario se cosecha en esos meses.",todo_sow:"sembrar {m}",todo_plant:"trasplantar {m}",todo_hint:"Así está listo para cosechar en el período elegido (estimado según el tiempo a cosecha).",
     planting_wk:"{n} sem.",planting_mo:"{n} meses",planting_days_sow:"cosecha aprox. {d} después de la siembra",planting_days_plant:"cosecha aprox. {d} después del trasplante",planting_days_leg:"⏱ = tiempo hasta la cosecha (orientativo)",
     planting_source:"Fechas basadas en “La Huerta en tu Hogar” (Gobierno de Córdoba) e INTA; otros cultivos son valores propios orientativos.",
     planting_cat_veg:"Hortalizas",planting_cat_tree:"Reforestación (árboles nativos)",planting_tree_hint:"Árboles = ciclo anual de tareas (no la vida de un árbol): “Siembra” = almácigo · “Plantar” = trasplante · “Cosecha” = recolectar semillas de árboles maduros",
@@ -1438,6 +1445,50 @@ function switchSite(){
   for(const k in charts){ try{ charts[k].destroy(); }catch(e){} }
   refresh();
 }
+/* Collapsible sections: click (or Enter/Space on) a heading. The choice is kept
+   per device in localStorage; reference sections start collapsed. */
+const COLLAPSE_KEY = "wog-collapsed";
+const COLLAPSE_DEFAULT = ["sec-season", "sec-microclimate"];
+function collapsedSet(){
+  try{ const v = JSON.parse(localStorage.getItem(COLLAPSE_KEY)); if(Array.isArray(v)) return new Set(v); }catch(e){}
+  return new Set(COLLAPSE_DEFAULT);
+}
+function setCollapsed(sec, collapsed, save=true){
+  sec.classList.toggle("collapsed", collapsed);
+  const h = sec.querySelector(":scope > h2");
+  if(h) h.setAttribute("aria-expanded", String(!collapsed));
+  if(!collapsed && sec.id === "sec-charts"){
+    // Charts drawn while hidden have no size yet.
+    requestAnimationFrame(()=>{ for(const k in charts){ try{ charts[k].resize(); }catch(e){} } });
+  }
+  if(save){
+    const set = collapsedSet();
+    collapsed ? set.add(sec.id) : set.delete(sec.id);
+    try{ localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...set])); }catch(e){}
+  }
+}
+function initCollapsible(){
+  const set = collapsedSet();
+  document.querySelectorAll("#app section[id]").forEach(sec=>{
+    const h = sec.querySelector(":scope > h2");
+    if(!h) return;
+    sec.classList.add("collapsible");
+    h.tabIndex = 0;
+    h.setAttribute("role", "button");
+    h.title = t("sec_toggle");
+    setCollapsed(sec, set.has(sec.id), false);
+    const toggle = () => setCollapsed(sec, !sec.classList.contains("collapsed"));
+    h.addEventListener("click", toggle);
+    h.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggle(); } });
+  });
+  // Links into a section (e.g. the fire chip) open it first.
+  document.addEventListener("click", e=>{
+    const a = e.target.closest && e.target.closest('a[href^="#sec-"]');
+    const sec = a && document.getElementById(a.getAttribute("href").slice(1));
+    if(sec && sec.classList.contains("collapsed")) setCollapsed(sec, false);
+  }, true);
+}
+
 async function init(){
   applyTheme();
   $("theme-btn").onclick = cycleTheme;
@@ -1457,6 +1508,7 @@ async function init(){
       pv_kwp:CFG.PV_KWP, pv_efficiency:CFG.PV_EFFICIENCY, battery_capacity_kwh:CFG.BATTERY_CAPACITY_KWH }];
   }
   $("app").classList.remove("hidden");
+  initCollapsible();
   const strip=document.createElement("div");
   strip.className="freshness-bar";
   const status=document.createElement("span"); status.id="data-status"; status.role="status";

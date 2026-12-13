@@ -29,7 +29,9 @@ from __future__ import annotations
 # Each entry: stable key, category, emoji, localized names, and month lists for
 # direct sowing, transplanting and harvest. `frost_sensitive` flags crops that
 # must wait until after the last frost. `days` is approximate days to harvest
-# (None for trees).
+# (None for trees), counted from direct sowing - or, for crops that are raised
+# and planted out (non-empty `transplant`), from planting out. The calendar adds
+# that reference point as `days_from` ("sow" / "transplant").
 CROPS: list[dict] = [
     # ── Vegetables ──────────────────────────────────────────────────────────
     {"key": "carrot", "category": "vegetable", "emoji": "🥕", "de": "Möhren", "es": "Zanahoria", "en": "Carrot",
@@ -45,8 +47,8 @@ CROPS: list[dict] = [
      "days": 60, "frost_sensitive": False,
      "note_de": "Ganzjährig (Córdoba); im Hochsommer nur mit Schatten, schießt bei Hitze."},
     {"key": "celery", "category": "vegetable", "emoji": "🥬", "de": "Sellerie (Apio)", "es": "Apio", "en": "Celery",
-     "sow": [1, 2, 7, 8, 9], "transplant": [3, 9, 10, 11], "harvest": [5, 6, 12, 1, 2],
-     "days": 140, "frost_sensitive": False,
+     "sow": [1, 2, 7, 8, 9], "transplant": [3, 9, 10, 11], "harvest": [6, 7, 12, 1, 2],
+     "days": 100, "frost_sensitive": False,
      "note_de": "Lange Kultur; vorziehen und pikieren, gleichmäßig wässern."},
     {"key": "dill", "category": "vegetable", "emoji": "🌱", "de": "Dill", "es": "Eneldo", "en": "Dill",
      "sow": [3, 4, 8, 9, 10], "transplant": [], "harvest": [5, 6, 11, 12],
@@ -102,8 +104,8 @@ CROPS: list[dict] = [
      "note_de": "Okt–Dez (Córdoba); frostempfindlich, im Block pflanzen (Windbestäubung)."},
     {"key": "onion", "category": "vegetable", "emoji": "🧅", "de": "Zwiebeln", "es": "Cebolla", "en": "Onion",
      "sow": [2, 3], "transplant": [4, 5], "harvest": [11, 12, 1],
-     "days": 150, "frost_sensitive": False,
-     "note_de": "Almácigo Feb, Auspflanzen Apr (Córdoba); frosthart."},
+     "days": 210, "frost_sensitive": False,
+     "note_de": "Almácigo Feb, Auspflanzen Apr (Córdoba); frosthart. Langtagszwiebel: bildet die Knolle erst mit den langen Tagen im Frühsommer."},
     {"key": "garlic", "category": "vegetable", "emoji": "🧄", "de": "Knoblauch", "es": "Ajo", "en": "Garlic",
      "sow": [2, 3, 4], "transplant": [], "harvest": [11, 12],
      "days": 210, "frost_sensitive": False,
@@ -121,7 +123,7 @@ CROPS: list[dict] = [
      "days": 120, "frost_sensitive": True,
      "note_de": "Almácigo Jul–Aug, Auspflanzen Sep–Okt (Córdoba); wärmebedürftig."},
     {"key": "beans", "category": "vegetable", "emoji": "🫘", "de": "Bohnen", "es": "Poroto/Chaucha", "en": "Beans",
-     "sow": [1, 10, 11, 12], "transplant": [], "harvest": [12, 1, 2, 3],
+     "sow": [1, 10, 11, 12], "transplant": [], "harvest": [12, 1, 2, 3, 4],
      "days": 70, "frost_sensitive": True,
      "note_de": "Jan + Okt–Dez (Córdoba); Direktsaat nach dem Frost, Busch-/Stangenbohne."},
     {"key": "zucchini", "category": "vegetable", "emoji": "🥒", "de": "Zucchini (Zapallito)", "es": "Zapallito", "en": "Zucchini",
@@ -148,6 +150,10 @@ CROPS: list[dict] = [
      "sow": [3, 4, 5, 8, 9, 10], "transplant": [], "harvest": [4, 5, 6, 9, 10, 11],
      "days": 30, "frost_sensitive": False,
      "note_de": "Sehr schnell; Herbst/Frühjahr, im Hochsommer scharf und holzig."},
+    {"key": "winter_radish", "category": "vegetable", "emoji": "⚪", "de": "Rettich", "es": "Rábano", "en": "Radish (daikon)",
+     "sow": [2, 3, 4, 8], "transplant": [], "harvest": [4, 5, 6, 7, 10, 11],
+     "days": 60, "frost_sensitive": False,
+     "note_de": "Raphanus sativus (großer Rettich/Daikon); Direktsaat, am besten Spätsommer/Herbst – Frühjahrssaat schießt bei Hitze und langen Tagen."},
     {"key": "parsley", "category": "vegetable", "emoji": "🍃", "de": "Petersilie", "es": "Perejil", "en": "Parsley",
      "sow": [2, 3, 4, 8, 9, 10], "transplant": [], "harvest": [5, 6, 7, 11, 12],
      "days": 80, "frost_sensitive": False,
@@ -186,6 +192,7 @@ def calendar(hemisphere: str = "south") -> list[dict]:
             "sow": _shift(c["sow"], by),
             "transplant": _shift(c["transplant"], by),
             "harvest": _shift(c["harvest"], by),
+            "days_from": "transplant" if c["transplant"] else "sow",
         })
     return out
 
